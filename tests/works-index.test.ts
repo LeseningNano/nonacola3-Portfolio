@@ -26,6 +26,10 @@ import {
   normalizeShowreelType,
   selectFeaturedWorks,
 } from "../lib/works-index";
+import {
+  filterWorkGroupsByCategory,
+  getWorkCategories,
+} from "../components/works-index/work-archive";
 
 test("keeps the approved works headline and highlights only recruiter keywords", () => {
   const tokens = getWorksHeadlineTokens();
@@ -50,6 +54,13 @@ test("works dictionaries expose the same complete fixed-copy contract", () => {
   assert.equal(getWorksCopy("en").selected.heading, "Selected Works");
   assert.equal(getWorksCopy("zh-CN").selected.heading, "精选作品");
   assert.equal(getWorksCopy("zh-CN").contact.heading, "期待与你合作。");
+});
+
+test("archive filter copy is localized in English and Chinese", () => {
+  assert.equal(getWorksCopy("en").archive.allCategories, "All");
+  assert.equal(getWorksCopy("en").archive.filterLabel, "Filter works by category");
+  assert.equal(getWorksCopy("zh-CN").archive.allCategories, "全部");
+  assert.equal(getWorksCopy("zh-CN").archive.filterLabel, "按分类过滤作品");
 });
 
 test("works localized headlines reconstruct the approved sentences", () => {
@@ -313,6 +324,29 @@ test("numbers filmography entries continuously across year groups", () => {
   );
 });
 
+test("archive categories are distinct, non-empty, and preserve first-seen order", () => {
+  const groups = [
+    { label: "2026", works: [work("a", null), { ...work("b", null), category: "3D" }] },
+    { label: "2025", works: [{ ...work("c", null), category: "PV" }, { ...work("d", null), category: " " }] },
+  ];
+
+  assert.deepEqual(getWorkCategories(groups), ["PV", "3D"]);
+});
+
+test("archive filtering hides empty years and leaves filtered filmography numbered from one", () => {
+  const groups = [
+    { label: "2026", works: [work("pv-1", null), { ...work("3d", null), category: "3D" }] },
+    { label: "2025", works: [{ ...work("pv-2", null), category: "PV" }] },
+  ];
+  const filtered = filterWorkGroupsByCategory(groups, "PV");
+
+  assert.deepEqual(filtered.map(({ label, works }) => [label, works.map(({ id }) => id)]), [
+    ["2026", ["pv-1"]],
+    ["2025", ["pv-2"]],
+  ]);
+  assert.deepEqual(createFilmography(filtered).map(({ entries }) => entries.map(({ sequence }) => sequence)), [[1], [2]]);
+});
+
 test("renders continuous ordered-list semantics without archive images", () => {
   const groups = [
     { label: "2026", works: [work("one", null), work("two", null)] },
@@ -323,6 +357,22 @@ test("renders continuous ordered-list semantics without archive images", () => {
   assert.match(markup, /<ol start="1">/);
   assert.match(markup, /<ol start="3">/);
   assert.doesNotMatch(markup, /<img\b/);
+});
+
+test("archive category filter labels render in the selected works locale", () => {
+  const groups = [{ label: "2026", works: [work("pv", null), { ...work("3d", null), category: "3D" }] }];
+  const en = renderToStaticMarkup(createElement(WorkArchive, { groups }));
+  const zh = renderToStaticMarkup(createElement(WorksLanguageProvider, { initialLocale: "zh-CN" }, createElement(WorkArchive, { groups })));
+
+  assert.match(en, /aria-label="Filter works by category"/);
+  assert.match(en, />All</);
+  assert.match(zh, /aria-label="按分类过滤作品"/);
+  assert.match(zh, />全部</);
+
+  const singleCategory = renderToStaticMarkup(
+    createElement(WorkArchive, { groups: [{ label: "2026", works: [work("only", null)] }] })
+  );
+  assert.doesNotMatch(singleCategory, /Filter works by category/);
 });
 
 function work(id: string, date: string | null, featured = false): VideoRow {

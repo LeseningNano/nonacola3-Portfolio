@@ -25,6 +25,51 @@ const SECTIONS: Array<{ id: NavSectionId; label: string }> = [
 
 const SCROLL_THRESHOLD = 80;
 
+export function closeMobileMenuOnDesktop(
+  matches: boolean,
+  actions: {
+    clearTimer: () => void;
+    cancelFrame: () => void;
+    setOpen: (open: false) => void;
+    setMounted: (mounted: false) => void;
+    unlockScroll: () => void;
+  }
+) {
+  if (!matches) return;
+  actions.clearTimer();
+  actions.cancelFrame();
+  actions.setOpen(false);
+  actions.setMounted(false);
+  actions.unlockScroll();
+}
+
+export function subscribeToDesktopMenuClose(
+  mediaQuery: Pick<MediaQueryList, "matches" | "addEventListener" | "removeEventListener">,
+  close: () => void
+): () => void {
+  const handleChange = () => {
+    if (mediaQuery.matches) close();
+  };
+  mediaQuery.addEventListener("change", handleChange);
+  handleChange();
+  return () => mediaQuery.removeEventListener("change", handleChange);
+}
+
+export function remeasureWhenFontsReady(
+  fonts: Pick<FontFaceSet, "ready"> | undefined,
+  place: () => void
+): () => void {
+  let cancelled = false;
+  if (fonts) {
+    void fonts.ready.then(() => {
+      if (!cancelled) place();
+    });
+  }
+  return () => {
+    cancelled = true;
+  };
+}
+
 export function Navbar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -58,7 +103,11 @@ export function Navbar() {
     }
     place();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    const cancelFontReady = remeasureWhenFontsReady(document.fonts, place);
+    return () => {
+      window.removeEventListener("resize", place);
+      cancelFontReady();
+    };
   }, [underlineTarget]);
   // 首页 / works 索引页有开场动画：导航栏等 portfolio-intro-done 再弹出，
   // 其他路由直接显示。reduced-motion 下不做隐藏。
@@ -204,6 +253,23 @@ export function Navbar() {
         document.body.style.overflow = "";
       };
     }
+  }, [mounted]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const mediaQuery = window.matchMedia("(min-width: 768px)");
+    return subscribeToDesktopMenuClose(mediaQuery, () => {
+      closeMobileMenuOnDesktop(true, {
+        clearTimer: () => {
+          if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+          closeTimerRef.current = null;
+        },
+        cancelFrame: () => cancelAnimationFrame(openRafRef.current),
+        setOpen,
+        setMounted,
+        unlockScroll: () => { document.body.style.overflow = ""; },
+      });
+    });
   }, [mounted]);
 
   useEffect(() => {
