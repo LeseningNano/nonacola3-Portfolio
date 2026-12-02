@@ -7,7 +7,14 @@ import { resolveSiteNotice } from "@/lib/site-notice";
 export default async function SettingsPage() {
   const [hero, showreel, notice] = await Promise.all([
     db.heroVideo.findUnique({ where: { id: "singleton" }, select: { blobUrl: true, posterUrl: true } }),
-    db.showreel.findUnique({ where: { id: "singleton" }, select: { showreelUrl: true, videoType: true, posterUrl: true, duration: true } }).catch(() => null),
+    db.showreel
+      .findUnique({ where: { id: "singleton" }, select: { showreelUrl: true, videoType: true, posterUrl: true, duration: true } })
+      .catch(async () => {
+        const legacy = await db.showreel
+          .findUnique({ where: { id: "singleton" }, select: { showreelUrl: true, videoType: true } })
+          .catch(() => null);
+        return legacy ? { ...legacy, posterUrl: null, duration: null } : null;
+      }),
     db.siteNotice.findUnique({ where: { id: "singleton" } }).catch(() => null),
   ]);
   const heroMedia = resolveHeroMedia(hero);
