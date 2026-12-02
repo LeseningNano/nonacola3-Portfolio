@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ServerNotice, SiteNoticeMessage } from "../components/server-notice";
+import { ShowreelModal } from "../components/showreel-modal";
+import { ShowreelFeature } from "../components/works-index/showreel-feature";
+import { WorksLanguageProvider } from "../components/works-index/works-language-provider";
+
+test("home and works send only summary data to client components", () => {
+  const home = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const works = readFileSync(new URL("../app/works/page.tsx", import.meta.url), "utf8");
+  assert.match(home, /selectHomeWorks\(videos\.map/);
+  assert.match(home, /posts\.slice\(0, HOME_NEWS_LIMIT\)/);
+  assert.match(home, /description: null/);
+  assert.match(home, /p\.title !== null \? getPostExcerpt\(p\.body\) : p\.body/);
+  assert.match(works, /description: null/);
+});
+
+test("disabled or empty notices render nothing", () => {
+  assert.equal(renderToStaticMarkup(createElement(ServerNotice, { notice: null })), "");
+  assert.equal(renderToStaticMarkup(createElement(ServerNotice, { notice: { enabled: false, text: "Hi", href: "" } })), "");
+  assert.equal(renderToStaticMarkup(createElement(ServerNotice, { notice: { enabled: true, text: " ", href: "" } })), "");
+});
+
+test("notice message chooses internal, external, or plain text markup", () => {
+  const notice = { enabled: true, text: "Scheduled maintenance", href: "" };
+  const plain = renderToStaticMarkup(createElement(SiteNoticeMessage, { notice }));
+  assert.doesNotMatch(plain, /<a\b/);
+  assert.match(plain, /Scheduled maintenance/);
+  const internal = renderToStaticMarkup(createElement(SiteNoticeMessage, { notice: { ...notice, href: "/news/update" } }));
+  assert.match(internal, /href="\/news\/update"/);
+  assert.doesNotMatch(internal, /target="_blank"/);
+  const external = renderToStaticMarkup(createElement(SiteNoticeMessage, { notice: { ...notice, href: "https://example.com" } }));
+  assert.match(external, /target="_blank"/);
+  assert.match(external, /rel="noopener noreferrer"/);
+});
+
+test("showreel modal renders preloaded video immediately", () => {
+  const markup = renderToStaticMarkup(createElement(ShowreelModal, { onClose: () => {}, initialShowreel: { showreelUrl: "https://example.com/reel.mp4", videoType: "upload" } }));
+  assert.match(markup, /https:\/\/example.com\/reel.mp4/);
+  assert.doesNotMatch(markup, /animate-spin/);
+});
+
+test("works showreel uses the configured duration and poster", () => {
+  const markup = renderToStaticMarkup(createElement(WorksLanguageProvider, null,
+    createElement(ShowreelFeature, { showreelUrl: "https://example.com/reel", videoType: "url", posterUrl: "/custom.webp", duration: "02:34" })));
+  assert.match(markup, /custom.webp/);
+  assert.match(markup, /02:34/);
+  const withoutDuration = renderToStaticMarkup(createElement(WorksLanguageProvider, null,
+    createElement(ShowreelFeature, { showreelUrl: "https://example.com/reel", videoType: "url" })));
+  assert.doesNotMatch(withoutDuration, /01:03/);
+});

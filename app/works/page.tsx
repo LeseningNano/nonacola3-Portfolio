@@ -44,7 +44,7 @@ export default async function WorksPage() {
   const works: VideoRow[] = records.map((work) => ({
     id: work.id,
     title: work.title,
-    description: work.description,
+    description: null,
     summary: work.summary,
     role: work.role,
     tools: work.tools,
@@ -72,6 +72,8 @@ export default async function WorksPage() {
                 <ShowreelFeature
                   showreelUrl={showreel.showreelUrl}
                   videoType={normalizeShowreelType(showreel.videoType)}
+                  posterUrl={showreel.posterUrl}
+                  duration={showreel.duration}
                 />
               </div>
             )}

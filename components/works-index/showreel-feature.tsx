@@ -4,20 +4,26 @@ import Image from "next/image";
 import { Play } from "lucide-react";
 import { useState } from "react";
 import { getEmbedUrl } from "@/lib/utils";
+import { createThumbnailProxyPath } from "@/lib/works-index";
+import { DEFAULT_SHOWREEL_POSTER_URL } from "@/lib/showreel";
 import { useWorksLanguage } from "./works-language-provider";
 import { useLocaleFade } from "./use-locale-fade";
 
 interface ShowreelFeatureProps {
   showreelUrl: string;
   videoType: "url" | "upload";
+  posterUrl?: string | null;
+  duration?: string | null;
 }
 
-export function ShowreelFeature({ showreelUrl, videoType }: ShowreelFeatureProps) {
+export function ShowreelFeature({ showreelUrl, videoType, posterUrl, duration }: ShowreelFeatureProps) {
   const [active, setActive] = useState(false);
   const { copy } = useWorksLanguage();
   const fade = useLocaleFade();
   const embedSrc = getEmbedUrl(showreelUrl);
   const separator = embedSrc.includes("?") ? "&" : "?";
+  const poster = posterUrl?.trim() || DEFAULT_SHOWREEL_POSTER_URL;
+  const proxiedPoster = createThumbnailProxyPath(poster);
 
   return (
     <section aria-labelledby="showreel-heading" className="border-t border-white/10 pt-6 md:pt-8">
@@ -42,7 +48,8 @@ export function ShowreelFeature({ showreelUrl, videoType }: ShowreelFeatureProps
             className="group absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
           >
             <Image
-              src="/hero-poster.webp"
+              src={proxiedPoster ?? poster}
+              unoptimized={Boolean(proxiedPoster)}
               alt=""
               fill
               preload
@@ -73,7 +80,7 @@ export function ShowreelFeature({ showreelUrl, videoType }: ShowreelFeatureProps
             {copy.showreel.description}
           </p>
         </div>
-        <p className="text-sm tabular-nums text-neutral-400">01:03</p>
+        {duration?.trim() ? <p className="text-sm tabular-nums text-neutral-400">{duration.trim()}</p> : null}
       </div>
     </section>
   );

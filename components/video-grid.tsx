@@ -12,7 +12,7 @@ import type { VideoRow } from "@/lib/types";
 
 // 首页 works. 区：整齐网格（桌面 3 列 / 平板 2 列 / 手机 1 列），
 // 手机只显示前 3 个，全部作品去 /works 看。
-export function VideoGrid({ videos }: { videos: VideoRow[] }) {
+export function VideoGrid({ videos, showreel }: { videos: VideoRow[]; showreel?: { showreelUrl: string; videoType: "url" | "upload" } | null }) {
   const [showShowreel, setShowShowreel] = useState(false);
   const works = selectHomeWorks(videos);
 
@@ -82,7 +82,7 @@ export function VideoGrid({ videos }: { videos: VideoRow[] }) {
         </div>
       </div>
 
-      {showShowreel && <ShowreelModal onClose={() => setShowShowreel(false)} />}
+      {showShowreel && <ShowreelModal onClose={() => setShowShowreel(false)} initialShowreel={showreel} />}
     </section>
   );
 }

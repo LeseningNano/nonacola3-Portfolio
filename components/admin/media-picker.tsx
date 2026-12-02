@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import type { MediaFile } from "@/lib/admin-media";
 import { cn } from "@/lib/utils";
+import { prepareMediaUploadFile } from "@/lib/optimize-thumbnail";
 
 export type BlobFile = Pick<MediaFile, "url" | "pathname" | "size" | "sizeMB" | "references">;
 type MediaKind = "image" | "video";
@@ -71,10 +72,11 @@ export async function uploadMediaFile(file: File, kind: MediaKind, acceptedTypes
     throw new Error(kind === "image" ? "请选择 JPEG、PNG、WebP 或 GIF 图片" : "请选择视频文件");
   }
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
+  const uploadFile = await prepareMediaUploadFile(file, kind);
+  const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
   const pathname = `uploads/work-${kind}-${Date.now()}-${safeName}`;
   const { upload } = await import("@vercel/blob/client");
-  const blob = await upload(pathname, file, {
+  const blob = await upload(pathname, uploadFile, {
     access: "public",
     handleUploadUrl: "/api/blob-token",
     onUploadProgress: ({ percentage }) => onProgress(Math.round(percentage)),

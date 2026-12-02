@@ -38,7 +38,17 @@ model Showreel {
   id          String   @id @default("singleton")
   showreelUrl String   @default("")
   videoType   String   @default("url") // "url" or "upload"
+  posterUrl   String?
+  duration    String?
   updatedAt   DateTime @updatedAt
+}
+
+model SiteNotice {
+  id        String   @id @default("singleton")
+  enabled   Boolean  @default(false)
+  text      String   @default("")
+  href      String   @default("")
+  updatedAt DateTime @updatedAt
 }
 
 model Post {

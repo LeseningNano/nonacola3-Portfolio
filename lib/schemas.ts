@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { validateReorderItems } from "@/lib/admin-works";
+import { normalizeSiteNoticeHref } from "@/lib/site-notice";
 
 export const videoCreateSchema = z.object({
   title: z.string().min(1).max(200),
@@ -39,7 +40,15 @@ export const postMutateSchema = z.object({
 export const showreelMutateSchema = z.object({
   showreelUrl: z.string().max(2000),
   videoType: z.enum(["url", "upload"]).optional(),
+  posterUrl: z.string().trim().max(2000).nullable().optional(),
+  duration: z.string().trim().max(20).nullable().optional(),
 });
+
+export const siteNoticeMutateSchema = z.object({
+  enabled: z.boolean(),
+  text: z.string().trim().max(200),
+  href: z.string().trim().max(500).refine((href) => normalizeSiteNoticeHref(href) !== null, "Invalid notice link"),
+}).refine((notice) => !notice.enabled || notice.text.length > 0, { path: ["text"], message: "Enabled notice requires text" });
 
 export const heroMutateSchema = z.object({
   blobUrl: z.string().min(1).max(2000),

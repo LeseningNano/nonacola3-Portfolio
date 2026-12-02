@@ -9,7 +9,7 @@ export async function loadMediaReferenceSnapshot(): Promise<MediaReferenceSnapsh
     db.heroVideo.findUnique({ where: { id: "singleton" }, select: { blobUrl: true, posterUrl: true } }),
     db.showreel.findUnique({
       where: { id: "singleton" },
-      select: { showreelUrl: true, videoType: true },
+      select: { showreelUrl: true, videoType: true, posterUrl: true },
     }),
     db.video.findMany({
       select: { id: true, title: true, embedUrl: true, thumbnail: true, description: true },

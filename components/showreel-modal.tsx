@@ -6,15 +6,17 @@ import { getEmbedUrl } from "@/lib/utils";
 
 interface ShowreelModalProps {
   onClose: () => void;
+  initialShowreel?: { showreelUrl: string; videoType: "url" | "upload" } | null;
 }
 
-export function ShowreelModal({ onClose }: ShowreelModalProps) {
+export function ShowreelModal({ onClose, initialShowreel }: ShowreelModalProps) {
   const [isClosing, setIsClosing] = useState(false);
-  const [showreelUrl, setShowreelUrl] = useState("");
-  const [videoType, setVideoType] = useState<"url" | "upload">("url");
-  const [loading, setLoading] = useState(true);
+  const [showreelUrl, setShowreelUrl] = useState(initialShowreel?.showreelUrl ?? "");
+  const [videoType, setVideoType] = useState<"url" | "upload">(initialShowreel?.videoType ?? "url");
+  const [loading, setLoading] = useState(initialShowreel === undefined);
 
   useEffect(() => {
+    if (initialShowreel !== undefined) return;
     fetch("/api/showreel")
       .then((res) => res.json())
       .then((data) => {
@@ -22,7 +24,7 @@ export function ShowreelModal({ onClose }: ShowreelModalProps) {
         if (data?.videoType) setVideoType(data.videoType);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [initialShowreel]);
 
   const handleClose = useCallback(() => {
     if (isClosing) return;
