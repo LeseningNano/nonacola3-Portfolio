@@ -22,6 +22,18 @@ export const getShowreel = unstable_cache(
   { tags: ["showreel"] }
 );
 
+export const getSiteNotice = unstable_cache(
+  async () => {
+    try {
+      return await db.siteNotice.findUnique({ where: { id: "singleton" } });
+    } catch {
+      return null;
+    }
+  },
+  ["notice"],
+  { tags: ["notice"] }
+);
+
 export const getPosts = unstable_cache(
   async () => db.post.findMany({ orderBy: { createdAt: "desc" } }),
   ["posts"],

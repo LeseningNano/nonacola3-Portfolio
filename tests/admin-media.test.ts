@@ -52,6 +52,7 @@ function mediaSnapshot(overrides: Partial<{
   heroUrl: string | null;
   heroPosterUrl: string | null;
   showreelUrl: string;
+  showreelPosterUrl: string | null;
   showreelType: string;
   workEmbedUrl: string;
   workThumbnail: string | null;
@@ -63,6 +64,7 @@ function mediaSnapshot(overrides: Partial<{
     showreel: {
       showreelUrl: overrides.showreelUrl ?? "",
       videoType: overrides.showreelType ?? "url",
+      posterUrl: overrides.showreelPosterUrl ?? null,
     },
     videos: [{
       id: "work-1",
@@ -78,6 +80,14 @@ function mediaSnapshot(overrides: Partial<{
     }],
   };
 }
+
+test("showreel poster is protected from media deletion", () => {
+  const poster = "https://store.public.blob.vercel-storage.com/uploads/reel.webp";
+  const references = findMediaReferences(poster, mediaSnapshot({ showreelPosterUrl: poster }));
+  assert.deepEqual(references, [{ kind: "showreel-poster", id: "singleton", label: "Showreel poster", field: "posterUrl" }]);
+  const loader = readFileSync(new URL("../lib/admin-media.server.ts", import.meta.url), "utf8");
+  assert.match(loader, /showreelUrl: true, videoType: true, posterUrl: true/);
+});
 
 test("managed Blob validation accepts only credential-free HTTPS Vercel Blob hosts", () => {
   assert.equal(normalizeManagedBlobUrl(blob), blob);

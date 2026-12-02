@@ -6,6 +6,8 @@ import { VideoGrid } from "@/components/video-grid";
 import { NewsSection } from "@/components/news-section";
 import { AboutSection } from "@/components/about-section";
 import { Footer } from "@/components/footer";
+import { ServerNotice } from "@/components/server-notice";
+import type { SiteNoticeValue } from "@/lib/site-notice";
 import { ScrollMemory } from "@/components/scroll-memory";
 import type { VideoRow, PostItem } from "@/lib/types";
 import {
@@ -18,11 +20,15 @@ export function HomeClient({
   heroPosterUrl,
   videos,
   posts,
+  showreel,
+  siteNotice,
 }: {
   heroVideoUrl: string | null;
   heroPosterUrl: string | null;
   videos: VideoRow[];
   posts: PostItem[];
+  showreel: { showreelUrl: string; videoType: "url" | "upload" };
+  siteNotice: SiteNoticeValue | null;
 }) {
   // 从其他页面带锚点跳回主页时，滚动到目标板块
   useEffect(() => {
@@ -45,9 +51,10 @@ export function HomeClient({
 
   return (
     <SmoothScrollContainer>
+      <ServerNotice notice={siteNotice} />
       <ScrollMemory page="home" />
       <HeroVideo videoUrl={heroVideoUrl} posterUrl={heroPosterUrl} />
-      <VideoGrid videos={videos} />
+      <VideoGrid videos={videos} showreel={showreel} />
       <NewsSection posts={posts} />
       <AboutSection />
       <Footer />
