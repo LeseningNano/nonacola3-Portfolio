@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import type { PostItem } from "@/lib/types";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { Reveal, SectionDim } from "@/components/viewport-reveal";
@@ -13,32 +15,43 @@ const BITCOUNT = { fontFamily: "var(--font-bitcount)" };
 // 中间竖线串起各条，最新一条实心方点；右侧标签、标题与两行摘要。
 // 文章整块可点进详情，短动态只展示正文。
 export function NewsSection({ posts }: { posts: PostItem[] }) {
-  const entries = buildNewsTimeline(posts);
   return (
     <section id="news" className="relative w-full bg-[#0a0a0a] px-6 md:px-12 lg:px-16 pt-16 pb-8">
       <SectionDim />
       <div className="page-cap">
-        <SectionHeading title="news." subtitle="最新动态" />
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <SectionHeading title="news." subtitle="最新动态" />
+          <Reveal variant="content" delay={320} className="self-start md:self-auto">
+            <Link href="/news" className="group inline-flex min-h-11 items-center gap-2 border border-neutral-400 px-5 py-2.5 text-xs tracking-widest text-neutral-300 transition-all duration-300 hover:border-white hover:text-white md:text-sm" style={BITCOUNT}>
+              ALL NEWS
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
+            </Link>
+          </Reveal>
+        </div>
+        <NewsTimeline posts={posts} />
+      </div>
+    </section>
+  );
+}
 
-        {entries.length === 0 ? (
+export function NewsTimeline({ posts, limit, from }: { posts: PostItem[]; limit?: number; from?: "news" }) {
+  const entries = buildNewsTimeline(posts, limit);
+  return entries.length === 0 ? (
           <p className="text-neutral-600 text-sm mt-8">暂无动态。</p>
         ) : (
           <Reveal variant="content" delay={320} className="mt-10 md:mt-12">
             <ol data-news-timeline="">
               {entries.map((entry, index) => (
                 <li key={entry.id}>
-                  <TimelineEntry entry={entry} latest={index === 0} last={index === entries.length - 1} />
+                  <TimelineEntry entry={entry} latest={index === 0} last={index === entries.length - 1} from={from} />
                 </li>
               ))}
             </ol>
           </Reveal>
-        )}
-      </div>
-    </section>
-  );
+        );
 }
 
-function TimelineEntry({ entry, latest, last }: { entry: NewsTimelineEntry; latest: boolean; last: boolean }) {
+function TimelineEntry({ entry, latest, last, from }: { entry: NewsTimelineEntry; latest: boolean; last: boolean; from?: "news" }) {
   const isArticle = entry.kind === "article";
   const rowClass =
     "group grid grid-cols-[4.5rem_1.25rem_minmax(0,1fr)] gap-x-3 md:grid-cols-[11rem_2rem_minmax(0,1fr)] md:gap-x-6";
@@ -104,7 +117,7 @@ function TimelineEntry({ entry, latest, last }: { entry: NewsTimelineEntry; late
 
   return isArticle ? (
     <IntentPrefetchLink
-      href={`/news/${entry.id}`}
+      href={`/news/${entry.id}${from === "news" ? "?from=news" : ""}`}
       data-news-entry=""
       className={`${rowClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white`}
     >

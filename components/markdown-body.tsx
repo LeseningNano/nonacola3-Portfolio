@@ -4,6 +4,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { ReactNode } from "react";
 import type { Element } from "hast";
+import { MarkdownImageLightbox } from "@/components/markdown-image-lightbox";
 
 // 允许 <video> 直接嵌入播放（用于幕后解析展示片段等）
 const sanitizeSchema = {
@@ -92,11 +93,9 @@ export function MarkdownBody({ content }: { content: string }) {
           ),
           pre: (p) => <pre className="my-8 overflow-x-auto border border-neutral-800 bg-neutral-900 p-4 text-sm leading-relaxed" {...withoutNode(p)} />,
           hr: () => <hr className="my-12 border-neutral-800" />,
-          img: ({ alt, title, ...rest }) => (
+          img: ({ alt, title, src, width, height }) => (
             <MediaFigure caption={title ?? alt ?? undefined}>
-              {/* 竖版截图限高 80vh，完整显示不裁切 */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="block max-h-[80vh] w-auto max-w-full object-contain" {...withoutNode(rest)} alt={alt ?? ""} title={title} />
+              <MarkdownImageLightbox src={typeof src === "string" ? src : ""} alt={alt ?? ""} title={title} width={width} height={height} />
             </MediaFigure>
           ),
           video: (p) => (

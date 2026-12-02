@@ -4,7 +4,7 @@
 // 3. 都没有 → 页面顶部。
 // 位置由 ScrollMemory 在滚动时写入 sessionStorage；这里只做决策，便于测试。
 
-export type ReturnPage = "home" | "works";
+export type ReturnPage = "home" | "works" | "news";
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export const RESTORE_KEY = "scroll-restore";

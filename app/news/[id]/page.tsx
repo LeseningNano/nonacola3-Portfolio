@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getPost, getPublishedPosts } from "@/lib/data";
 import { MarkdownBody } from "@/components/markdown-body";
-import { ReturnLink } from "@/components/scroll-memory";
+import { NewsReturnLink } from "@/components/news-return-link";
 import { formatFullDate } from "@/lib/news-timeline";
 import { getArticleNeighbors } from "@/lib/news-neighbors";
 import { buildNewsMetadata } from "@/lib/metadata";
@@ -78,14 +79,9 @@ export default async function NewsPostPage({ params }: { params: Promise<{ id: s
               </div>
             </nav>
           )}
-          <ReturnLink
-            href="/"
-            page="home"
-            section="news"
-            className={`inline-block py-2 text-sm text-neutral-400 transition-colors hover:text-white ${older || newer ? "mt-10" : ""}`}
-          >
-            ← 返回 News
-          </ReturnLink>
+          <Suspense fallback={null}>
+            <NewsReturnLink className={`inline-block py-2 text-sm text-neutral-400 transition-colors hover:text-white ${older || newer ? "mt-10" : ""}`} />
+          </Suspense>
         </footer>
       </div>
     </div>

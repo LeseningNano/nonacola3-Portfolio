@@ -48,6 +48,7 @@ export function getActiveNavSection(
   scrollHeight?: number
 ): NavSectionId | null {
   if (pathname === "/works" || pathname.startsWith("/works/")) return "works";
+  if (pathname === "/news" || pathname.startsWith("/news/")) return "news";
   if (pathname !== "/") return null;
   if (
     scrollHeight !== undefined &&

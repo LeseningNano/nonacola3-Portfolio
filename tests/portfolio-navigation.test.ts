@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { HeroVideo } from "../components/hero-video";
 import { VideoGrid } from "../components/video-grid";
-import { VideoCard } from "../components/video-card";
+import { RelatedWorkCardsView } from "../components/related-work-cards";
 import {
   getActiveNavSection,
   getPortfolioMenuPrimary,
@@ -132,7 +132,7 @@ test("related work links preserve the homepage source across detail pages", () =
       createElement(
         SearchParamsContext.Provider,
         { value: new URLSearchParams(search) },
-        createElement(VideoCard, { video: sampleVideo }),
+        createElement(RelatedWorkCardsView, { works: [sampleVideo], from: new URLSearchParams(search).get("from") }),
       ),
     );
 
@@ -161,7 +161,12 @@ test("public page navigation still uses the existing black transition", () => {
 test("desktop nav marks Works throughout the Works route tree", () => {
   assert.equal(getActiveNavSection("/works", {}, 0, 800), "works");
   assert.equal(getActiveNavSection("/works/abc", {}, 0, 800), "works");
-  assert.equal(getActiveNavSection("/news/abc", { works: 0 }, 5000, 800), null);
+  assert.equal(getActiveNavSection("/news/abc", { works: 0 }, 5000, 800), "news");
+});
+
+test("desktop nav marks News on its archive and article routes", () => {
+  assert.equal(getActiveNavSection("/news", {}, 0, 800), "news");
+  assert.equal(getActiveNavSection("/news/story", {}, 0, 800), "news");
 });
 
 test("homepage nav follows the section crossing 40% of the viewport", () => {

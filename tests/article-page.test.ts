@@ -8,6 +8,7 @@ import { formatFullDate } from "../lib/news-timeline";
 import { getArticleNeighbors } from "../lib/news-neighbors";
 import { finishRestore, markBack, planReturn, takeRestore, RESTORE_KEY, scrollPosKey } from "../lib/return-navigation";
 import { WorkReturnLinkView } from "../components/work-return-link";
+import { NewsReturnLinkView } from "../components/news-return-link";
 import type { PostItem } from "../lib/types";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -62,8 +63,18 @@ test("article page ends with prev/next and a return to News", () => {
   assert.match(page, /getArticleNeighbors/);
   assert.match(page, /PREV/);
   assert.match(page, /NEXT/);
-  assert.match(page, /<ReturnLink[^>]*page="home"[^>]*section="news"/);
-  assert.match(page, /返回 News/);
+  assert.match(page, /<NewsReturnLink/);
+  assert.match(read("components/news-return-link.tsx"), /返回 News/);
+});
+
+test("article return link follows its news archive source", () => {
+  const archive = renderToStaticMarkup(createElement(NewsReturnLinkView, { from: "news" }));
+  const home = renderToStaticMarkup(createElement(NewsReturnLinkView, { from: null }));
+  assert.match(archive, /href="\/news"/);
+  assert.match(archive, /data-return-page="news"/);
+  assert.match(home, /href="\/"/);
+  assert.match(home, /data-return-page="home"/);
+  assert.match(home, /data-return-section="news"/);
 });
 
 // ---- 第 4 步：返回原位置 / 所属板块 ----

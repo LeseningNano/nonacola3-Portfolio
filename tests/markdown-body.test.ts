@@ -85,3 +85,16 @@ test("images separated by a blank line, or mixed with text, are not a gallery", 
   assert.doesNotMatch(render("说明文字\n![甲](https://e.com/a.png)\n![乙](https://e.com/b.png)"), /data-gallery/);
   assert.doesNotMatch(render("![只有一张](https://e.com/a.png)"), /data-gallery/);
 });
+
+test("all markdown images are lazy, async, and keyboard accessible zoom triggers", () => {
+  const markup = render("![甲](https://e.com/a.png \"图注\")\n![乙](https://e.com/b.png)");
+  assert.equal(markup.match(/loading="lazy"/g)?.length, 2);
+  assert.equal(markup.match(/decoding="async"/g)?.length, 2);
+  assert.equal(markup.match(/cursor-zoom-in/g)?.length, 2);
+  assert.match(markup, /<button[^>]*type="button"[^>]*aria-label="放大图片：甲"/);
+});
+
+test("raw HTML image dimensions survive the zoom wrapper", () => {
+  const markup = render('<img src="https://e.com/a.png" width="640" height="360" alt="剧照">');
+  assert.match(markup, /<img[^>]*width="640"[^>]*height="360"/);
+});
