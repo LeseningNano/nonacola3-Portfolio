@@ -3,7 +3,7 @@ const MAX_DIMENSION = 960;
 const WEBP_QUALITY = 0.8;
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-export async function optimizeThumbnail(file: File): Promise<File> {
+export async function optimizeThumbnail(file: File, options?: { maxDimension?: number; quality?: number }): Promise<File> {
   if (!ACCEPTED_TYPES.has(file.type)) {
     throw new Error("封面仅支持 JPEG、PNG 或 WebP");
   }
@@ -19,7 +19,7 @@ export async function optimizeThumbnail(file: File): Promise<File> {
   }
 
   try {
-    const scale = Math.min(1, MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, (options?.maxDimension ?? MAX_DIMENSION) / Math.max(bitmap.width, bitmap.height));
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
     const canvas = document.createElement("canvas");
@@ -31,7 +31,7 @@ export async function optimizeThumbnail(file: File): Promise<File> {
     context.drawImage(bitmap, 0, 0, width, height);
 
     const blob = await new Promise<Blob | null>((resolve) => {
-      canvas.toBlob(resolve, "image/webp", WEBP_QUALITY);
+      canvas.toBlob(resolve, "image/webp", options?.quality ?? WEBP_QUALITY);
     });
     if (!blob) throw new Error("封面转换失败");
 
@@ -42,5 +42,15 @@ export async function optimizeThumbnail(file: File): Promise<File> {
     });
   } finally {
     bitmap.close();
+  }
+}
+
+export async function prepareMediaUploadFile(file: File, kind: "image" | "video"): Promise<File> {
+  if (kind !== "image" || file.type === "image/gif") return file;
+  try {
+    const optimized = await optimizeThumbnail(file, { maxDimension: 1600, quality: 0.82 });
+    return optimized.size <= file.size ? optimized : file;
+  } catch {
+    return file;
   }
 }

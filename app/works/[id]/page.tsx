@@ -4,7 +4,8 @@ import { ExternalLink } from "lucide-react";
 import { getVideo, getVideos } from "@/lib/data";
 import { WorkPlayer } from "@/components/work-player";
 import { MarkdownBody } from "@/components/markdown-body";
-import { VideoCard } from "@/components/video-card";
+import { RelatedWorkCards } from "@/components/related-work-cards";
+import { WorkDetailMetadata } from "@/components/work-detail-metadata";
 import { WorkReturnLink } from "@/components/work-return-link";
 import { pickRelatedVideos } from "@/lib/utils";
 import { formatFullDate } from "@/lib/news-timeline";
@@ -58,6 +59,7 @@ export default async function WorkPage({ params }: { params: Promise<{ id: strin
         {video.summary && (
           <p className="text-neutral-300 mt-6 text-base md:text-lg leading-relaxed break-words">{video.summary}</p>
         )}
+        <WorkDetailMetadata role={video.role} tools={video.tools} />
         {video.description && (
           <div className="mt-8 border-t border-neutral-800 pt-6">
             <h2 className="text-sm font-medium text-neutral-400 mb-3">关于</h2>
@@ -87,11 +89,7 @@ export default async function WorkPage({ params }: { params: Promise<{ id: strin
             </h2>
             <p className="text-sm md:text-base text-neutral-400 mt-1">相关作品</p>
             <Suspense fallback={null}>
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1">
-                {related.map((v) => (
-                  <VideoCard key={v.id} video={v} />
-                ))}
-              </div>
+              <RelatedWorkCards works={related} />
             </Suspense>
           </div>
         )}

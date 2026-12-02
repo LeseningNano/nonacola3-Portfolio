@@ -17,9 +17,33 @@ export const getHero = unstable_cache(
 );
 
 export const getShowreel = unstable_cache(
-  async () => db.showreel.findUnique({ where: { id: "singleton" } }),
+  async () => {
+    try {
+      return await db.showreel.findUnique({ where: { id: "singleton" } });
+    } catch {
+      const legacy = await db.showreel
+        .findUnique({
+          where: { id: "singleton" },
+          select: { id: true, showreelUrl: true, videoType: true, updatedAt: true },
+        })
+        .catch(() => null);
+      return legacy ? { ...legacy, posterUrl: null, duration: null } : null;
+    }
+  },
   ["showreel"],
   { tags: ["showreel"] }
+);
+
+export const getSiteNotice = unstable_cache(
+  async () => {
+    try {
+      return await db.siteNotice.findUnique({ where: { id: "singleton" } });
+    } catch {
+      return null;
+    }
+  },
+  ["notice"],
+  { tags: ["notice"] }
 );
 
 export const getPosts = unstable_cache(

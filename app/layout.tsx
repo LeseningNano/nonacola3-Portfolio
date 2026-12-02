@@ -4,7 +4,6 @@ import { Navbar } from "@/components/navbar";
 import { BackNavigationFlag } from "@/components/scroll-memory";
 import { PageTransition } from "@/components/progress-bar";
 
-import { ServerNotice } from "@/components/server-notice";
 import { ChunkRecovery } from "@/components/chunk-recovery";
 import { ToastProvider } from "@/components/toast";
 import {
@@ -81,7 +80,6 @@ export default function RootLayout({
         <ToastProvider>
           <ChunkRecovery />
           <PageTransition />
-          <ServerNotice />
           <Navbar />
           <BackNavigationFlag />
           {children}

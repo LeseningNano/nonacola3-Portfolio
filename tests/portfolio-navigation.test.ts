@@ -6,7 +6,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { HeroVideo } from "../components/hero-video";
 import { VideoGrid } from "../components/video-grid";
-import { VideoCard } from "../components/video-card";
+import { RelatedWorkCardsView } from "../components/related-work-cards";
+import {
+  closeMobileMenuOnDesktop,
+  remeasureWhenFontsReady,
+  subscribeToDesktopMenuClose,
+} from "../components/navbar";
 import {
   getActiveNavSection,
   getPortfolioMenuPrimary,
@@ -132,7 +137,7 @@ test("related work links preserve the homepage source across detail pages", () =
       createElement(
         SearchParamsContext.Provider,
         { value: new URLSearchParams(search) },
-        createElement(VideoCard, { video: sampleVideo }),
+        createElement(RelatedWorkCardsView, { works: [sampleVideo], from: new URLSearchParams(search).get("from") }),
       ),
     );
 
@@ -161,7 +166,12 @@ test("public page navigation still uses the existing black transition", () => {
 test("desktop nav marks Works throughout the Works route tree", () => {
   assert.equal(getActiveNavSection("/works", {}, 0, 800), "works");
   assert.equal(getActiveNavSection("/works/abc", {}, 0, 800), "works");
-  assert.equal(getActiveNavSection("/news/abc", { works: 0 }, 5000, 800), null);
+  assert.equal(getActiveNavSection("/news/abc", { works: 0 }, 5000, 800), "news");
+});
+
+test("desktop nav marks News on its archive and article routes", () => {
+  assert.equal(getActiveNavSection("/news", {}, 0, 800), "news");
+  assert.equal(getActiveNavSection("/news/story", {}, 0, 800), "news");
 });
 
 test("homepage nav follows the section crossing 40% of the viewport", () => {
@@ -204,6 +214,60 @@ test("navbar uses inline desktop links and keeps the mobile menu", () => {
   assert.match(source, /motion-reduce:transition-none/);
   // 桌面右侧抽屉与遮罩已移除
   assert.doesNotMatch(source, /w-1\/4 min-w-\[320px\]/);
+});
+
+test("desktop resize clears menu timers, animation frames, state, and scroll lock", () => {
+  const calls: string[] = [];
+  closeMobileMenuOnDesktop(true, {
+    clearTimer: () => calls.push("timer"),
+    cancelFrame: () => calls.push("frame"),
+    setOpen: (open) => calls.push(`open:${open}`),
+    setMounted: (mounted) => calls.push(`mounted:${mounted}`),
+    unlockScroll: () => calls.push("unlock"),
+  });
+
+  assert.deepEqual(calls, ["timer", "frame", "open:false", "mounted:false", "unlock"]);
+});
+
+test("desktop resize subscription reacts only to desktop and removes its listener", () => {
+  let matches = false;
+  let listener: (() => void) | undefined;
+  let removed = false;
+  let closed = 0;
+  const media = {
+    get matches() { return matches; },
+    addEventListener: (_type: "change", callback: () => void) => { listener = callback; },
+    removeEventListener: (_type: "change", callback: () => void) => { removed = callback === listener; },
+  } as unknown as MediaQueryList;
+  const unsubscribe = subscribeToDesktopMenuClose(media, () => { closed += 1; });
+
+  matches = true;
+  listener?.();
+  unsubscribe();
+
+  assert.equal(closed, 1);
+  assert.equal(removed, true);
+});
+
+test("font-ready remeasurement runs after font loading and respects cleanup", async () => {
+  let resolveReady!: (fonts: FontFaceSet) => void;
+  const ready = new Promise<FontFaceSet>((resolve) => { resolveReady = resolve; });
+  let measurements = 0;
+  const cancel = remeasureWhenFontsReady({ ready }, () => { measurements += 1; });
+  resolveReady({} as FontFaceSet);
+  await ready;
+  await Promise.resolve();
+  assert.equal(measurements, 1);
+
+  let resolveCancelled!: (fonts: FontFaceSet) => void;
+  const cancelledReady = new Promise<FontFaceSet>((resolve) => { resolveCancelled = resolve; });
+  const cancelPending = remeasureWhenFontsReady({ ready: cancelledReady }, () => { measurements += 1; });
+  cancelPending();
+  resolveCancelled({} as FontFaceSet);
+  await cancelledReady;
+  await Promise.resolve();
+  assert.equal(measurements, 1);
+  cancel();
 });
 
 test("homepage nav marks the last section once the page bottom is reached", () => {

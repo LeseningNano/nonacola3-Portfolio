@@ -9,6 +9,9 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminStatus } from "@/components/admin/admin-status";
 import { MediaField } from "@/components/admin/media-field";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import type { SiteNoticeValue } from "@/lib/site-notice";
 import {
   createSaveableSettingState,
   isSaveableSettingDirty,
@@ -20,14 +23,15 @@ import { DEFAULT_HERO_POSTER_URL } from "@/lib/hero";
 import { getEmbedUrl } from "@/lib/utils";
 
 export type HeroSettingsValue = { videoUrl: string; posterUrl: string };
-export type ShowreelValue = { url: string; videoType: "url" | "upload" };
+export type ShowreelValue = { url: string; videoType: "url" | "upload"; posterUrl: string; duration: string };
 
 export type PageSettingsProps = {
   initialHero: HeroSettingsValue;
   initialShowreel: ShowreelValue;
+  initialNotice: SiteNoticeValue;
 };
 
-export function PageSettings({ initialHero, initialShowreel }: PageSettingsProps) {
+export function PageSettings({ initialHero, initialShowreel, initialNotice }: PageSettingsProps) {
   const [heroState, heroDispatch] = useReducer(
     reduceSaveableSettingState<HeroSettingsValue>,
     initialHero,
@@ -38,8 +42,9 @@ export function PageSettings({ initialHero, initialShowreel }: PageSettingsProps
     initialShowreel,
     createSaveableSettingState,
   );
+  const [noticeState, noticeDispatch] = useReducer(reduceSaveableSettingState<SiteNoticeValue>, initialNotice, createSaveableSettingState);
   const isDirty =
-    isSaveableSettingDirty(heroState) || isSaveableSettingDirty(showreelState);
+    isSaveableSettingDirty(heroState) || isSaveableSettingDirty(showreelState) || isSaveableSettingDirty(noticeState);
   const confirmNavigation = useCallback(() => {
     if (!isDirty) return true;
     return window.confirm("有尚未保存的更改，确定要离开吗？");
@@ -53,6 +58,10 @@ export function PageSettings({ initialHero, initialShowreel }: PageSettingsProps
 
   function changeShowreel(value: Partial<ShowreelValue>) {
     showreelDispatch({ type: "change", value: { ...showreelState.draft, ...value } });
+  }
+
+  function changeNotice(value: Partial<SiteNoticeValue>) {
+    noticeDispatch({ type: "change", value: { ...noticeState.draft, ...value } });
   }
 
   async function saveHero() {
@@ -79,7 +88,7 @@ export function PageSettings({ initialHero, initialShowreel }: PageSettingsProps
       const response = await fetch("/api/showreel", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ showreelUrl: showreelState.draft.url, videoType: showreelState.draft.videoType }),
+        body: JSON.stringify({ showreelUrl: showreelState.draft.url, videoType: showreelState.draft.videoType, posterUrl: showreelState.draft.posterUrl, duration: showreelState.draft.duration }),
       });
       if (!response.ok) throw new Error(await responseMessage(response));
       showreelDispatch({ type: "save-success" });
@@ -88,13 +97,24 @@ export function PageSettings({ initialHero, initialShowreel }: PageSettingsProps
     }
   }
 
+  async function saveNotice() {
+    noticeDispatch({ type: "save-start" });
+    try {
+      const response = await fetch("/api/notice", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(noticeState.draft) });
+      if (!response.ok) throw new Error(await responseMessage(response));
+      noticeDispatch({ type: "save-success" });
+    } catch (error) {
+      noticeDispatch({ type: "save-error", message: error instanceof Error ? error.message : "保存失败，请重试" });
+    }
+  }
+
 
   return (
     <div className="mx-auto max-w-[60rem] space-y-5">
       <AdminPageHeader
-        title="PAGE MEDIA"
-        subtitle="页面媒体"
-        description="首页和 Works 页使用的影片素材，保存后才会发布。"
+        title="PAGE MEDIA & NOTICE"
+        subtitle="页面媒体与公告"
+        description="首页和 Works 页的媒体与首页公告设置，保存后才会发布。"
       />
       <HeroSettingsGroup
         state={heroState}
@@ -108,6 +128,7 @@ export function PageSettings({ initialHero, initialShowreel }: PageSettingsProps
         onRevert={(field) => showreelDispatch({ type: "revert-field", field })}
         onSave={saveShowreel}
       />
+      <NoticeSettingsGroup state={noticeState} onChange={changeNotice} onRevert={(field) => noticeDispatch({ type: "revert-field", field })} onSave={saveNotice} />
     </div>
   );
 }
@@ -261,8 +282,54 @@ function ShowreelSettingsGroup({
           actions={pending?.action}
         />
       )}
+      <MediaField
+        id="showreel-poster"
+        label="Showreel 封面"
+        kind="image"
+        size="large"
+        value={value.posterUrl}
+        onChange={(posterUrl) => onChange({ posterUrl })}
+        disabled={disabled}
+        badge={getPendingSlot({ saved: state.saved.posterUrl, draft: value.posterUrl, onRevert: () => onRevert("posterUrl"), disabled })?.badge}
+        actions={getPendingSlot({ saved: state.saved.posterUrl, draft: value.posterUrl, onRevert: () => onRevert("posterUrl"), disabled })?.action}
+      />
+      <div className="mx-2 space-y-2 px-2">
+        <label htmlFor="showreel-duration" className="text-sm text-admin-fg">时长（可选）</label>
+        <div className="flex gap-2">
+          <Input id="showreel-duration" value={value.duration} maxLength={20} placeholder="01:03" disabled={disabled} onChange={(event) => onChange({ duration: event.target.value })} />
+          {state.saved.duration !== value.duration ? <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => onRevert("duration")}><Undo2 aria-hidden="true" />撤销</Button> : null}
+        </div>
+      </div>
     </MediaGroup>
   );
+}
+
+function NoticeSettingsGroup({ state, onChange, onRevert, onSave }: {
+  state: SaveableSettingState<SiteNoticeValue>;
+  onChange: (value: Partial<SiteNoticeValue>) => void;
+  onRevert: (field: keyof SiteNoticeValue) => void;
+  onSave: () => void;
+}) {
+  const disabled = state.status === "saving";
+  const value = state.draft;
+  return <MediaGroup title="首页公告横幅" hint="仅在首页开场后显示" footer={<SaveBar state={state} pending={countPending(state)} label="保存公告" onSave={onSave} />}>
+    <div className="mx-2 space-y-4 px-2">
+      <div className="flex items-center gap-3">
+        <Switch checked={value.enabled} disabled={disabled} onCheckedChange={(enabled) => onChange({ enabled })} aria-label="启用首页公告" />
+        <span className="text-sm text-admin-fg">启用公告</span>
+        {state.saved.enabled !== value.enabled ? <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => onRevert("enabled")}><Undo2 aria-hidden="true" />撤销</Button> : null}
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="notice-text" className="text-sm text-admin-fg">公告内容</label>
+        <div className="flex gap-2"><Input id="notice-text" value={value.text} maxLength={200} disabled={disabled} onChange={(event) => onChange({ text: event.target.value })} />{state.saved.text !== value.text ? <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => onRevert("text")}><Undo2 aria-hidden="true" />撤销</Button> : null}</div>
+      </div>
+      <div className="space-y-2">
+        <label htmlFor="notice-href" className="text-sm text-admin-fg">链接（可选）</label>
+        <div className="flex gap-2"><Input id="notice-href" value={value.href} maxLength={500} placeholder="/news/... 或 https://...；留空为纯文本" disabled={disabled} onChange={(event) => onChange({ href: event.target.value })} />{state.saved.href !== value.href ? <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => onRevert("href")}><Undo2 aria-hidden="true" />撤销</Button> : null}</div>
+      </div>
+      <div aria-label="公告预览" className="rounded bg-neutral-900 px-4 py-2.5 text-center text-sm text-neutral-300">{value.text.trim() || "公告预览"}{value.href.trim() ? " ↗" : ""}</div>
+    </div>
+  </MediaGroup>;
 }
 
 function MediaGroup({ title, hint, headerAction, footer, children }: { title: string; hint?: string; headerAction?: ReactNode; footer: ReactNode; children: ReactNode }) {

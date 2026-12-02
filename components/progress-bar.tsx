@@ -189,7 +189,7 @@ export function PageTransition() {
         // 「返回」链接（ReturnLink）：这里会 stopPropagation，链接自己的 onClick 不会执行，
         // 所以先替它记下返回意图（回原位置或所属板块）；planReturn 重复调用无副作用
         const returnPage = anchor.dataset.returnPage;
-        if (returnPage === "home" || returnPage === "works") {
+        if (returnPage === "home" || returnPage === "works" || returnPage === "news") {
           try {
             planReturn(window.sessionStorage, returnPage, anchor.dataset.returnSection);
           } catch {

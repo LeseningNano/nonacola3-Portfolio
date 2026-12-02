@@ -50,7 +50,12 @@ export const WORKS_COPY = {
       nextLabel: "Next work",
       jumpLabel: (index: number, title: string) => `Show work ${index}: ${title}`,
     },
-    archive: { heading: "All Works", empty: "Work is currently being updated." },
+    archive: {
+      heading: "All Works",
+      empty: "Work is currently being updated.",
+      allCategories: "All",
+      filterLabel: "Filter works by category",
+    },
     contact: { eyebrow: "AVAILABLE FOR OPPORTUNITIES", heading: "Let's work together." },
   },
   "zh-CN": {
@@ -88,7 +93,12 @@ export const WORKS_COPY = {
       nextLabel: "下一个作品",
       jumpLabel: (index: number, title: string) => `显示第 ${index} 个作品：${title}`,
     },
-    archive: { heading: "全部作品", empty: "作品正在更新中。" },
+    archive: {
+      heading: "全部作品",
+      empty: "作品正在更新中。",
+      allCategories: "全部",
+      filterLabel: "按分类过滤作品",
+    },
     contact: { eyebrow: "可接受工作机会", heading: "期待与你合作。" },
   },
 } as const;

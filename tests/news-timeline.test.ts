@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildNewsTimeline, HOME_NEWS_LIMIT } from "../lib/news-timeline";
-import { NewsSection } from "../components/news-section";
+import { NewsSection, NewsTimeline } from "../components/news-section";
 import type { PostItem } from "../lib/types";
 
 const post = (id: string, iso: string, title: string | null, body = "正文第一句。第二句。", tag: string | null = "公告"): PostItem => ({
@@ -70,4 +70,14 @@ test("news section keeps its empty state", () => {
   const markup = renderToStaticMarkup(createElement(NewsSection, { posts: [] }));
   assert.match(markup, /暂无动态。/);
   assert.doesNotMatch(markup, /data-news-timeline/);
+});
+
+test("archive timeline shares the homepage layout and includes every post", () => {
+  const homepage = renderToStaticMarkup(createElement(NewsSection, { posts }));
+  const archive = renderToStaticMarkup(createElement(NewsTimeline, { posts, limit: Infinity, from: "news" }));
+  assert.match(homepage, /ALL NEWS/);
+  assert.equal(archive.match(/data-news-entry=""/g)?.length, 5);
+  assert.match(archive, /href="\/news\/e\?from=news"/);
+  assert.match(archive, /data-news-timeline=""/);
+  assert.match(archive, /data-reveal="content"/);
 });

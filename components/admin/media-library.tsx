@@ -284,6 +284,7 @@ function referenceFieldLabel(kind: MediaFile["references"][number]["kind"]): str
     hero: "Hero 背景视频",
     "hero-poster": "Hero 视频封面",
     showreel: "Works Showreel",
+    "showreel-poster": "Works Showreel 封面",
     "work-embed": "作品视频",
     "work-thumbnail": "作品缩略图",
     "work-body": "作品详情内容",

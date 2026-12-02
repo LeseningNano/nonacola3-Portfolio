@@ -5,7 +5,7 @@ import { gfm } from "micromark-extension-gfm";
 import { parseFragment } from "parse5";
 
 export type MediaReference = {
-  kind: "hero" | "hero-poster" | "showreel" | "work-embed" | "work-thumbnail" | "work-body" | "post-body";
+  kind: "hero" | "hero-poster" | "showreel" | "showreel-poster" | "work-embed" | "work-thumbnail" | "work-body" | "post-body";
   id: string;
   label: string;
   field: string;
@@ -13,7 +13,7 @@ export type MediaReference = {
 
 export type MediaReferenceSnapshot = {
   hero: { blobUrl: string; posterUrl: string | null } | null;
-  showreel: { showreelUrl: string; videoType: string } | null;
+  showreel: { showreelUrl: string; videoType: string; posterUrl?: string | null } | null;
   videos: Array<{
     id: string;
     title: string;
@@ -193,6 +193,9 @@ export function findMediaReferences(
 
   if (normalizeManagedBlobUrl(snapshot.showreel?.showreelUrl) === url) {
     references.push({ kind: "showreel", id: "singleton", label: "Showreel", field: "showreelUrl" });
+  }
+  if (normalizeManagedBlobUrl(snapshot.showreel?.posterUrl) === url) {
+    references.push({ kind: "showreel-poster", id: "singleton", label: "Showreel poster", field: "posterUrl" });
   }
 
   for (const video of snapshot.videos) {
