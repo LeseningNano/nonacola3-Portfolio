@@ -39,13 +39,11 @@ test("hero SSR renders the name as masked letters without a hidden state", () =>
   assert.match(markup, /data-mobile-hero-primary="true"/);
 });
 
-test("hero shows a primary Works link followed by a secondary News link on both layouts", () => {
+test("hero shows a primary Works link followed by a secondary News link beside the title", () => {
   const markup = renderToStaticMarkup(createElement(HeroVideo, { videoUrl: null }));
-  const entries = [...markup.matchAll(/<a\b([^>]*\bhref="\/(works|news)"[^>]*)>(WORKS|NEWS)<svg/g)];
+  const entries = [...markup.matchAll(/<a\b([^>]*\bhref="\/(works|news)"[^>]*)><span[^>]*>(WORKS|NEWS)<\/span><svg/g)];
 
   assert.deepEqual(entries.map(([, , route, label]) => [route, label]), [
-    ["works", "WORKS"],
-    ["news", "NEWS"],
     ["works", "WORKS"],
     ["news", "NEWS"],
   ]);
@@ -54,6 +52,7 @@ test("hero shows a primary Works link followed by a secondary News link on both 
     assert.ok(classes);
     assert.equal(classes.includes("border"), route === "works");
   }
+  assert.match(markup, /md:flex-row md:items-end/);
   assert.doesNotMatch(markup, /跳转至 works\./);
 });
 
