@@ -9,9 +9,10 @@
 ## 目标 / 非目标 / 反目标
 - **目标**：
   - `/works` 顶部与首页、`/news` 视觉统一：左侧 `works.` 点阵大标题（`Bitcount`），右侧底对齐 `EN | 中文` 语言切换器，下方直接接 Showreel 大画幅进入首屏。
+  - `/works` 内各章节标题与首页保持一致，同步去掉 `selected.`（`Selected Works / 精选作品`）和 `archive.`（`All Works / 全部作品`）的 `SectionHeading` 副标题。
   - 缩短并收紧开场节奏：去掉 1.4s 的 4 行文字对焦等待，保留 `works.` 逐字解码 + Showreel 中线黑幕拉开这一标志性开场母题。
   - 清理不再使用的 Intro 模板文案、CSS 与辅助函数。
-- **非目标**：不改动 Showreel 播放器功能、不改动下方 `selected.` / `archive.` / `contact` 的内容与双语切换机制、不改动数据获取与 ISR 缓存（保持 `force-static` + `revalidate = 300`）。
+- **非目标**：不改动 Showreel 播放器功能、不改动 `selected.` 简介文案/`archive.` 空态/`contact`/作品卡片职责与工具的双语切换机制、不改动数据获取与 ISR 缓存（保持 `force-static` + `revalidate = 300`）。
 - **反目标**：不得引入新的模板化装饰（如全大写眉标、灰白双色关键词、重复的简历式自述）；不得破坏 `prefers-reduced-motion` 无障碍支持或导致顶部导航栏卡在隐藏态。
 
 ## 约束
@@ -41,6 +42,7 @@ SHOWREEL 2026                                                01:03
 - **排版与布局**：
   - `app/works/page.tsx` 顶栏改为水平基线/底对齐行（`flex items-end justify-between gap-4`）：左侧 `<SectionHeading as="h1" title="works." />`，右侧 `[data-works-language-toggle]` 包裹 `<WorksLanguageToggle />`。
   - Showreel 紧跟其下（间距收紧为 `mt-8 md:mt-10`），保留 `ShowreelFeature` 顶部 `border-t border-white/10 pt-6 md:pt-8` 分割线。
+  - `components/works-index/works-page-copy.tsx` 中 `selected.` 与 `archive.` 的 `<SectionHeading>` 均不再传 `subtitle` / `subtitleRef`（仅保留点阵大标题，与首页 `works.` / `news.` / `about.` 保持一致）。
 - **动效节奏（同步收紧）**：
   - `works.` 使用 `SectionHeading` 既有逐字解码动画（6 字符总长约 700ms）。
   - `app/globals.css` 中 Showreel 开场黑幕时间从 `1400ms / 1620ms` 提前到 `350ms`（中线亮起）与 `570ms`（上下黑幕拉开 700ms，总计 `1270ms` 结束）。
