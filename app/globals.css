@@ -270,6 +270,22 @@ body::after {
   .animate-modal-content-out {
     animation: modal-down 0.25s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
   }
+  .animate-lightbox-backdrop {
+    animation: fade-in 0.28s var(--ease-menu) forwards;
+  }
+  .animate-lightbox-backdrop-out {
+    animation: fade-out 0.22s ease-in forwards;
+  }
+  .animate-lightbox-zoom {
+    animation: lightbox-zoom-in 0.28s var(--ease-menu) forwards;
+    transform-origin: center;
+    will-change: transform, opacity;
+  }
+  .animate-lightbox-zoom-out {
+    animation: lightbox-zoom-out 0.22s ease-in forwards;
+    transform-origin: center;
+    will-change: transform, opacity;
+  }
   .animate-loading-bar {
     animation: loading-bar 4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
     transform-origin: center;
@@ -331,6 +347,16 @@ body::after {
 @keyframes modal-down {
   from { opacity: 1; transform: scale(1); }
   to { opacity: 0; transform: scale(0.98); }
+}
+
+@keyframes lightbox-zoom-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes lightbox-zoom-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.94); }
 }
 
 @keyframes loading-bar {

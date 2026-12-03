@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MarkdownBody } from "../components/markdown-body";
+import { getLightboxAnimationClasses } from "../components/markdown-image-lightbox";
 
 test("an image paragraph renders its figure outside any <p> so hydration stays valid", () => {
   const markup = renderToStaticMarkup(
@@ -97,4 +98,24 @@ test("all markdown images are lazy, async, and keyboard accessible zoom triggers
 test("raw HTML image dimensions survive the zoom wrapper", () => {
   const markup = render('<img src="https://e.com/a.png" width="640" height="360" alt="剧照">');
   assert.match(markup, /<img[^>]*width="640"[^>]*height="360"/);
+});
+
+test("lightbox defines center-origin zoom fade open and close animations with reduced-motion fallback", () => {
+  assert.deepEqual(getLightboxAnimationClasses(false), {
+    backdrop: "animate-lightbox-backdrop",
+    content: "animate-lightbox-zoom",
+  });
+  assert.deepEqual(getLightboxAnimationClasses(true), {
+    backdrop: "animate-lightbox-backdrop-out",
+    content: "animate-lightbox-zoom-out",
+  });
+
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.animate-lightbox-zoom\s*\{[^}]*transform-origin:\s*center/);
+  assert.match(css, /@keyframes lightbox-zoom-in\s*\{\s*from\s*\{[^}]*scale\(0\.92\)[^}]*\}\s*to\s*\{[^}]*scale\(1\)[^}]*\}\s*\}/);
+  assert.match(css, /@keyframes lightbox-zoom-out\s*\{\s*from\s*\{[^}]*scale\(1\)[^}]*\}\s*to\s*\{[^}]*scale\(0\.94\)[^}]*\}\s*\}/);
+
+  const source = readFileSync(new URL("../components/markdown-image-lightbox.tsx", import.meta.url), "utf8");
+  assert.match(source, /prefers-reduced-motion:\s*reduce/);
+  assert.match(source, /motion-reduce:animate-none/);
 });
