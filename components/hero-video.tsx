@@ -36,7 +36,6 @@ export function HeroVideo({ videoUrl, posterUrl }: { videoUrl: string | null; po
   const videoRef = useRef<HTMLVideoElement>(null);
   const posterRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const archiveLinksRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const loadTriggered = useRef(false);
   const rafId = useRef(0);
@@ -75,11 +74,7 @@ export function HeroVideo({ videoUrl, posterUrl }: { videoUrl: string | null; po
       const fade = Math.max(0, 1 - progress * 2.5);
       if (contentRef.current) {
         contentRef.current.style.opacity = String(fade);
-      }
-      if (archiveLinksRef.current) {
-        archiveLinksRef.current.style.opacity = introDoneRef.current ? String(fade) : "0";
-        archiveLinksRef.current.style.pointerEvents =
-          introDoneRef.current && progress <= 0.45 ? "auto" : "none";
+        contentRef.current.style.pointerEvents = progress <= 0.45 ? "auto" : "none";
       }
       if (hintRef.current) {
         const baseFade = Math.max(0, 1 - progress * 2.5);
@@ -206,14 +201,6 @@ export function HeroVideo({ videoUrl, posterUrl }: { videoUrl: string | null; po
     introDoneRef.current = true;
     // 首页开场动画结束：通知导航栏弹出（任务：导航栏动画后显示）
     window.dispatchEvent(new CustomEvent("portfolio-intro-done"));
-    if (archiveLinksRef.current) {
-      archiveLinksRef.current.style.transition = `opacity 600ms ease ${HERO_BUTTON_DELAY_MS}ms`;
-      archiveLinksRef.current.style.opacity = "1";
-      archiveLinksRef.current.style.pointerEvents = "auto";
-      setTimeout(() => {
-        if (archiveLinksRef.current) archiveLinksRef.current.style.transition = "";
-      }, 900);
-    }
     if (hintRef.current) {
       hintRef.current.style.transition = "opacity 700ms ease";
       hintRef.current.style.opacity = "1";
@@ -313,7 +300,7 @@ export function HeroVideo({ videoUrl, posterUrl }: { videoUrl: string | null; po
         <div
           ref={contentRef}
           data-mobile-hero-primary="true"
-          className="absolute bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-4 right-4 z-10 text-left md:bottom-28 md:left-20 md:right-auto"
+          className="absolute bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] left-4 right-4 z-10 flex flex-col items-start text-left md:bottom-28 md:left-20 md:right-auto md:flex-row md:items-end md:gap-8 lg:gap-10"
         >
           <h1
             aria-label={siteConfig.name}
@@ -334,53 +321,31 @@ export function HeroVideo({ videoUrl, posterUrl }: { videoUrl: string | null; po
           </h1>
           <div
             data-hero-intro={introPhase}
-            className="hero-sub"
-            style={{ "--intro-delay": `${HERO_BUTTON_DELAY_MS}ms` } as CSSProperties}
+            className="hero-sub mt-6 flex flex-wrap items-center gap-5 md:mt-0 md:gap-6 md:pb-1.5 lg:pb-2 xl:pb-3"
+            style={{ fontFamily: "var(--font-bitcount)", "--intro-delay": `${HERO_BUTTON_DELAY_MS}ms` } as CSSProperties}
           >
-            <div className="mt-6 flex flex-wrap items-center gap-5 md:hidden" style={{ fontFamily: "var(--font-bitcount)" }}>
-              <Link
-                href="/works"
-                className="inline-flex min-h-11 items-center gap-2 border border-neutral-400 px-4 py-2.5 text-[13px] tracking-[0.18em] text-neutral-200 transition-colors duration-300 hover:border-white hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none"
-              >
-                WORKS
-                <ArrowUpRight aria-hidden="true" className="size-3" />
-              </Link>
-              <Link
-                href="/news"
-                className="inline-flex min-h-11 items-center gap-1.5 px-1 text-[13px] tracking-[0.2em] text-neutral-400 transition-colors duration-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none"
-              >
-                NEWS
-                <ArrowUpRight aria-hidden="true" className="size-3" />
-              </Link>
-            </div>
+            <Link
+              href="/works"
+              className="group inline-flex min-h-11 items-center gap-2 border border-neutral-400 px-4 py-2.5 text-[13px] tracking-[0.18em] text-neutral-200 transition-all duration-300 hover:border-white hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none md:min-h-0 md:px-5 md:py-3 md:text-sm lg:text-base xl:text-lg"
+            >
+              {/* Bitcount 字形在字框里偏上，微调基线让文字与框和箭头视觉居中 */}
+              <span className="leading-none translate-y-[0.09em]">WORKS</span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="size-3 transition-transform duration-300 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none md:size-3.5 lg:size-4"
+              />
+            </Link>
+            <Link
+              href="/news"
+              className="group inline-flex min-h-11 items-center gap-1.5 px-1 text-[13px] tracking-[0.2em] text-neutral-400 transition-colors duration-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none md:min-h-0 md:py-1 md:text-xs lg:text-sm"
+            >
+              <span className="leading-none translate-y-[0.09em]">NEWS</span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="size-3 transition-transform duration-300 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none"
+              />
+            </Link>
           </div>
-        </div>
-
-        <div
-          ref={archiveLinksRef}
-          className="absolute bottom-28 right-24 z-10 hidden flex-col items-end gap-3 md:flex"
-          style={{ fontFamily: "var(--font-bitcount)" }}
-        >
-          <Link
-            href="/works"
-            className="group inline-flex items-center gap-2 border border-neutral-400 px-5 py-3 text-sm tracking-[0.18em] text-neutral-200 transition-all duration-300 hover:border-white hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none lg:text-base xl:text-lg"
-          >
-            WORKS
-            <ArrowUpRight
-              aria-hidden="true"
-              className="size-3.5 transition-transform duration-300 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none lg:size-4"
-            />
-          </Link>
-          <Link
-            href="/news"
-            className="group inline-flex items-center gap-1.5 py-1 text-xs tracking-[0.2em] text-neutral-400 transition-colors duration-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none lg:text-sm"
-          >
-            NEWS
-            <ArrowUpRight
-              aria-hidden="true"
-              className="size-3 transition-transform duration-300 motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none"
-            />
-          </Link>
         </div>
 
         <div
