@@ -18,6 +18,15 @@ test("SSR renders the full title and subtitle without a hidden state", () => {
   assert.doesNotMatch(markup, /pending/);
 });
 
+test("section heading defaults to h2 and supports rendering h1", () => {
+  const defaultMarkup = renderToStaticMarkup(createElement(SectionHeading, { title: "news." }));
+  assert.match(defaultMarkup, /<h2\b[^>]*aria-label="news\."/);
+
+  const h1Markup = renderToStaticMarkup(createElement(SectionHeading, { as: "h1", title: "works." }));
+  assert.match(h1Markup, /<h1\b[^>]*aria-label="works\."/);
+  assert.doesNotMatch(h1Markup, /<h2\b/);
+});
+
 test("heading id is forwarded for aria-labelledby", () => {
   const markup = renderToStaticMarkup(
     createElement(SectionHeading, { id: "selected-works-heading", title: "selected." })

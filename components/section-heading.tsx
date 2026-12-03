@@ -19,12 +19,14 @@ export function SectionHeading({
   id,
   className,
   subtitleRef,
+  as = "h2",
 }: {
   title: string;
   subtitle?: string;
   id?: string;
   className?: string;
   subtitleRef?: (el: HTMLElement | null) => void;
+  as?: "h1" | "h2";
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<HeadingPhase>("static");
@@ -79,9 +81,11 @@ export function SectionHeading({
     };
   }, [title]);
 
+  const Heading = as;
+
   return (
     <div ref={rootRef} data-section-heading={phase} className={className}>
-      <h2
+      <Heading
         id={id}
         aria-label={title}
         className="text-4xl font-normal tracking-tight md:text-5xl lg:text-6xl"
@@ -89,7 +93,7 @@ export function SectionHeading({
       >
         {/* 占位空格保持行高，避免隐藏态时标题塌陷造成跳动 */}
         <span aria-hidden="true">{display || " "}</span>
-      </h2>
+      </Heading>
       {subtitle && (
         <p
           ref={subtitleRef}
