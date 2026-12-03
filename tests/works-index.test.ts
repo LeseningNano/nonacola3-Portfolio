@@ -193,7 +193,9 @@ test("works page keeps static data loading and scopes the language provider", ()
   assert.match(source, /revalidate = 300/);
   assert.match(source, /<WorksLanguageProvider>/);
   assert.match(source, /<WorksIntro\s+headerAction=\{\s*<div className="shrink-0" data-works-language-toggle="">\s*<WorksLanguageToggle\s*\/>\s*<\/div>\s*\}/);
-  assert.match(source, /<div className="mt-8 md:mt-10">\s*<ShowreelFeature/);
+  assert.match(source, /md:pt-24/);
+  assert.match(source, /showreel\?\.showreelUrl\?\.trim\(\)/);
+  assert.match(source, /<div className="mt-6 md:mt-7">\s*<ShowreelFeature/);
   assert.doesNotMatch(source, /cookies\(/);
   assert.doesNotMatch(source, /searchParams/);
 });
@@ -203,6 +205,7 @@ test("language toggle stays hidden until the works intro completes", () => {
     new URL("../components/works-index/works-language-toggle.tsx", import.meta.url),
     "utf8"
   );
+  assert.match(source, /prefers-reduced-motion: reduce/);
   assert.match(source, /portfolio-intro-done/);
   assert.match(source, /opacity-0/);
   assert.match(source, /transition-opacity/);

@@ -26,7 +26,7 @@ export function ShowreelFeature({ showreelUrl, videoType, posterUrl, duration }:
   const proxiedPoster = createThumbnailProxyPath(poster);
 
   return (
-    <section aria-labelledby="showreel-heading" className="border-t border-white/10 pt-6 md:pt-8">
+    <section aria-labelledby="showreel-heading" className="border-t border-white/10 pt-5 md:pt-6">
       <div className="relative aspect-video overflow-hidden bg-black">
         {active ? (
           videoType === "upload" ? (

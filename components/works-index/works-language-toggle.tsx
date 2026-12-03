@@ -12,6 +12,10 @@ export function WorksLanguageToggle() {
   const [shown, setShown] = useState(false);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const frame = requestAnimationFrame(() => setShown(true));
+      return () => cancelAnimationFrame(frame);
+    }
     function handleIntroDone() {
       setShown(true);
     }

@@ -62,7 +62,7 @@ export default async function WorksPage() {
     <SmoothScrollContainer className="min-h-screen bg-[#0a0a0a] text-white">
       <WorksLanguageProvider>
         <ScrollMemory page="works" />
-        <main className="mx-auto max-w-[1200px] px-5 pb-20 pt-28 sm:px-8 md:px-12 md:pt-36">
+        <main className="mx-auto max-w-[1200px] px-5 pb-20 pt-24 sm:px-8 md:px-12 md:pt-24">
           <WorksIntro
             headerAction={
               <div className="shrink-0" data-works-language-toggle="">
@@ -70,8 +70,8 @@ export default async function WorksPage() {
               </div>
             }
           >
-            {showreel?.showreelUrl.trim() && (
-              <div className="mt-8 md:mt-10">
+            {showreel?.showreelUrl?.trim() && (
+              <div className="mt-6 md:mt-7">
                 <ShowreelFeature
                   showreelUrl={showreel.showreelUrl}
                   videoType={normalizeShowreelType(showreel.videoType)}
