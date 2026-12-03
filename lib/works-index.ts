@@ -5,33 +5,6 @@ export interface WorkYearGroup {
   works: VideoRow[];
 }
 
-export const WORKS_HEADLINE =
-  "Motion Designer creating PV, game promotional visuals and cinematic motion graphics.";
-
-const HIGHLIGHTED_WORDS = new Set([
-  "Motion",
-  "Designer",
-  "PV,",
-  "game",
-  "promotional",
-  "visuals",
-  "cinematic",
-  "motion",
-  "graphics.",
-]);
-
-export interface WorksHeadlineToken {
-  text: string;
-  highlighted: boolean;
-}
-
-export function getWorksHeadlineTokens(): WorksHeadlineToken[] {
-  return WORKS_HEADLINE.split(" ").map((text) => ({
-    text,
-    highlighted: HIGHLIGHTED_WORDS.has(text),
-  }));
-}
-
 export interface FilmographyEntry {
   work: VideoRow;
   sequence: number;

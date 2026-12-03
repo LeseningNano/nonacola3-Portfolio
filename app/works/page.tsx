@@ -63,12 +63,15 @@ export default async function WorksPage() {
       <WorksLanguageProvider>
         <ScrollMemory page="works" />
         <main className="mx-auto max-w-[1200px] px-5 pb-20 pt-28 sm:px-8 md:px-12 md:pt-36">
-          <div className="flex justify-end" data-works-language-toggle="">
-            <WorksLanguageToggle />
-          </div>
-          <WorksIntro>
+          <WorksIntro
+            headerAction={
+              <div className="shrink-0" data-works-language-toggle="">
+                <WorksLanguageToggle />
+              </div>
+            }
+          >
             {showreel?.showreelUrl.trim() && (
-              <div className="mt-12 md:mt-16">
+              <div className="mt-8 md:mt-10">
                 <ShowreelFeature
                   showreelUrl={showreel.showreelUrl}
                   videoType={normalizeShowreelType(showreel.videoType)}

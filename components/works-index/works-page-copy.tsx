@@ -15,7 +15,7 @@ interface WorksPageCopyProps {
   email: string;
 }
 
-// /works 的固定文案区块（Selected Works / All Works / Contact）。
+// /works 的固定文案区块（selected. / archive. / Contact）。
 // 作品数据由服务端页面计算后作为可序列化 props 传入，本组件不做任何数据请求。
 export function WorksPageCopy({ selected, groups, email }: WorksPageCopyProps) {
   const { copy } = useWorksLanguage();
@@ -29,12 +29,7 @@ export function WorksPageCopy({ selected, groups, email }: WorksPageCopyProps) {
             works={selected}
             header={
               <>
-                <SectionHeading
-                  id="selected-works-heading"
-                  title="selected."
-                  subtitle={copy.selected.heading}
-                  subtitleRef={fade}
-                />
+                <SectionHeading id="selected-works-heading" title="selected." />
                 <p ref={fade} className="mt-3 max-w-xl text-sm leading-6 text-neutral-400 md:text-base">
                   {copy.selected.description}
                 </p>
@@ -45,12 +40,7 @@ export function WorksPageCopy({ selected, groups, email }: WorksPageCopyProps) {
       )}
 
       <section aria-labelledby="all-works-heading" className="mt-24 md:mt-32">
-        <SectionHeading
-          id="all-works-heading"
-          title="archive."
-          subtitle={copy.archive.heading}
-          subtitleRef={fade}
-        />
+        <SectionHeading id="all-works-heading" title="archive." />
         <div className="mt-8 md:mt-10">
           {groups.length > 0 ? (
             <WorkArchive groups={groups} />

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SelectedWorkCard } from "../components/works-index/selected-work-card";
@@ -16,25 +16,14 @@ import {
   isWorksLocale,
 } from "../lib/works-copy";
 import {
-  WORKS_HEADLINE,
   createFilmography,
   createThumbnailProxyPath,
   createThumbnailProxyResponse,
   groupWorksByYear,
-  getWorksHeadlineTokens,
   isAllowedThumbnailSource,
   normalizeShowreelType,
   selectFeaturedWorks,
 } from "../lib/works-index";
-
-test("keeps the approved works headline and highlights only recruiter keywords", () => {
-  const tokens = getWorksHeadlineTokens();
-  assert.equal(tokens.map((token) => token.text).join(" "), WORKS_HEADLINE);
-  assert.equal(
-    tokens.filter((token) => token.highlighted).map((token) => token.text).join("|"),
-    "Motion|Designer|PV,|game|promotional|visuals|cinematic|motion|graphics."
-  );
-});
 
 test("works locale defaults to English and rejects untrusted stored values", () => {
   assert.equal(DEFAULT_WORKS_LOCALE, "en");
@@ -47,20 +36,9 @@ test("works locale defaults to English and rejects untrusted stored values", () 
 
 test("works dictionaries expose the same complete fixed-copy contract", () => {
   assert.deepEqual(Object.keys(WORKS_COPY.en), Object.keys(WORKS_COPY["zh-CN"]));
-  assert.equal(getWorksCopy("en").selected.heading, "Selected Works");
-  assert.equal(getWorksCopy("zh-CN").selected.heading, "精选作品");
+  assert.equal("intro" in WORKS_COPY.en, false);
+  assert.equal("intro" in WORKS_COPY["zh-CN"], false);
   assert.equal(getWorksCopy("zh-CN").contact.heading, "期待与你合作。");
-});
-
-test("works localized headlines reconstruct the approved sentences", () => {
-  assert.equal(
-    WORKS_COPY.en.intro.headlineTokens.map(({ text }) => text).join(" "),
-    "Motion Designer creating PV, game promotional visuals and cinematic motion graphics."
-  );
-  assert.equal(
-    WORKS_COPY["zh-CN"].intro.headlineTokens.map(({ text }) => text).join(""),
-    "动效设计师，聚焦 PV、游戏宣传视觉与电影感动态图形。"
-  );
 });
 
 test("works language provider persists only the scoped locale", () => {
@@ -120,8 +98,9 @@ test("works page copy localizes sections while archive data stays authored", () 
   assert.match(en, /aria-label="selected\."/);
   assert.match(en, /aria-label="archive\."/);
   assert.match(en, /data-horizontal-scroll/);
-  assert.match(en, /Selected Works/);
-  assert.match(en, /All Works/);
+  assert.doesNotMatch(en, /Selected Works|精选作品|All Works|全部作品/);
+  assert.match(en, /A selection of projects that represent my motion design workflow\./);
+  assert.match(en, /AVAILABLE FOR OPPORTUNITIES/);
   assert.match(en, /work together/);
   assert.match(en, /s1/);
   // 社交链接从页脚挪到联系区，邮箱下方
@@ -135,19 +114,22 @@ test("works page copy localizes sections while archive data stays authored", () 
       createElement(WorksPageCopy, props)
     )
   );
-  // 切换语言只换副标题，章节标题保持不变
   assert.match(zh, /aria-label="selected\."/);
   assert.match(zh, /aria-label="archive\."/);
-  assert.match(zh, /精选作品/);
-  assert.match(zh, /全部作品/);
+  assert.doesNotMatch(zh, /Selected Works|精选作品|All Works|全部作品/);
+  assert.match(zh, /展示个人动效设计流程与能力的代表项目。/);
+  assert.match(zh, /可接受工作机会/);
   assert.match(zh, /期待与你合作。/);
   assert.match(zh, /s1/);
 
+  const emptyProps = { ...props, groups: [] };
+  const emptyEn = renderToStaticMarkup(createElement(WorksPageCopy, emptyProps));
+  assert.match(emptyEn, /Work is currently being updated\./);
   const emptyZh = renderToStaticMarkup(
     createElement(
       WorksLanguageProvider,
       { initialLocale: "zh-CN" },
-      createElement(WorksPageCopy, { selected: [], groups: [], email: "hi@example.com" })
+      createElement(WorksPageCopy, emptyProps)
     )
   );
   assert.match(emptyZh, /作品正在更新中。/);
@@ -170,39 +152,39 @@ test("showreel localizes fixed strings while media behavior stays intact", () =>
   assert.match(zh, /播放 2026 作品集锦/);
 });
 
-test("works intro consumes the shared copy dictionary with locale-aware spacing", () => {
+test("works intro renders the title and header action with or without a showreel", async () => {
   const source = readFileSync(
     new URL("../components/works-index/works-intro.tsx", import.meta.url),
     "utf8"
   );
-  assert.match(source, /copy\.intro\.headlineTokens/);
-  assert.match(source, /copy\.intro\.eyebrow/);
-  assert.doesNotMatch(source, /getWorksHeadlineTokens/);
-  assert.match(source, /INTRO_TOTAL_MS/);
+  assert.doesNotMatch(source, /works-intro\.module\.css|key=\{locale\}/);
+  assert.equal(existsSync(new URL("../components/works-index/works-intro.module.css", import.meta.url)), false);
+
+  const { WorksIntro } = await import("../components/works-index/works-intro");
+  const headerAction = createElement("button", null, "EN | 中文");
+  const showreel = createElement("div", { "data-test-showreel": "" });
+
+  for (const children of [showreel, null]) {
+    const markup = renderToStaticMarkup(createElement(WorksIntro, { headerAction }, children));
+    assert.match(markup, /<header[^>]*>.*<h1[^>]*aria-label="works\.".*<\/h1>.*<button>EN \| 中文<\/button><\/header>/);
+    assert.doesNotMatch(markup, /MOTION DESIGNER|Available for/);
+    if (children) {
+      assert.match(markup, /<\/header><div data-test-showreel="">/);
+    } else {
+      assert.doesNotMatch(markup, /data-test-showreel/);
+    }
+  }
 });
 
-test("headline words focus from blur and then light up on every mount", () => {
-  const css = readFileSync(
-    new URL("../components/works-index/works-intro.module.css", import.meta.url),
-    "utf8"
-  );
-  // 对焦点亮：每个词从模糊深灰对焦（插入即播，切换语言重挂载时同样「模糊切换」），
-  // 随后关键词依次点亮为白色、其余停在灰色
-  assert.match(css, /@keyframes word-focus \{[^}]*filter: blur\(10px\)/);
-  assert.match(css, /calc\(var\(--word-index\) \* 50ms\)/);
-  assert.match(css, /@keyframes word-lit/);
-  assert.match(css, /@keyframes word-dim/);
-  assert.match(css, /calc\(900ms \+ var\(--word-index\) \* 60ms\)/);
-  assert.doesNotMatch(css, /\.entered \.word/);
-  assert.match(css, /prefers-reduced-motion: reduce/);
-
+test("works intro signals completion immediately for reduced motion or after the curtain ends", () => {
   const source = readFileSync(
     new URL("../components/works-index/works-intro.tsx", import.meta.url),
     "utf8"
   );
-  assert.match(source, /styles\.lit/);
-  assert.match(source, /styles\.dim/);
-  assert.match(source, /INTRO_TOTAL_MS = 2320/);
+  assert.match(source, /INTRO_TOTAL_MS = 1270/);
+  assert.match(source, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)\.matches;\s*if \(reduce\) \{\s*window\.dispatchEvent\(new CustomEvent\("portfolio-intro-done"\)\);\s*return;/);
+  assert.match(source, /setTimeout\(\(\) => \{\s*window\.dispatchEvent\(new CustomEvent\("portfolio-intro-done"\)\);\s*\}, INTRO_TOTAL_MS\)/);
+  assert.match(source, /return \(\) => clearTimeout\(timer\)/);
 });
 
 test("works page keeps static data loading and scopes the language provider", () => {
@@ -210,7 +192,8 @@ test("works page keeps static data loading and scopes the language provider", ()
   assert.match(source, /dynamic = "force-static"/);
   assert.match(source, /revalidate = 300/);
   assert.match(source, /<WorksLanguageProvider>/);
-  assert.match(source, /<WorksLanguageToggle/);
+  assert.match(source, /<WorksIntro\s+headerAction=\{\s*<div className="shrink-0" data-works-language-toggle="">\s*<WorksLanguageToggle\s*\/>\s*<\/div>\s*\}/);
+  assert.match(source, /<div className="mt-8 md:mt-10">\s*<ShowreelFeature/);
   assert.doesNotMatch(source, /cookies\(/);
   assert.doesNotMatch(source, /searchParams/);
 });
@@ -244,30 +227,6 @@ test("switching locale fades localized copy without remounting DOM", () => {
   }
 });
 
-test("intro side copy replays after the headline during locale switches", () => {
-  const source = readFileSync(
-    new URL("../components/works-index/works-intro.tsx", import.meta.url),
-    "utf8"
-  );
-  // 眉标与简介栏在切语言时重挂载重播（标题动画期间保持隐藏），
-  // 但 h1 本身绝不重挂载（会残留旧节点），WAAPI 淡入与 entered 门控一并退场
-  assert.match(source, /key=\{locale\}/);
-  assert.doesNotMatch(source, /<h1\s+key=/);
-  assert.doesNotMatch(source, /useLocaleFade/);
-  assert.doesNotMatch(source, /styles\.entered/);
-});
-
-test("supporting copy slides in after the headline focuses", () => {
-  const css = readFileSync(
-    new URL("../components/works-index/works-intro.module.css", import.meta.url),
-    "utf8"
-  );
-  assert.match(css, /animation: supporting-in 600ms ease forwards/);
-  assert.match(css, /animation-delay: 1100ms/);
-  assert.match(css, /@keyframes supporting-in \{[^}]*translateX\(-12px\)/);
-  assert.doesNotMatch(css, /\.entered/);
-});
-
 test("showreel frame opens with the same seam curtain as the home loader", () => {
   const markup = renderToStaticMarkup(
     createElement(ShowreelFeature, { showreelUrl: "https://example.com/watch?v=abc", videoType: "url" })
@@ -276,21 +235,10 @@ test("showreel frame opens with the same seam curtain as the home loader", () =>
   assert.match(markup, /reel-curtain-bottom/);
   assert.match(markup, /reel-seam/);
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(css, /\.reel-curtain-top \{[^}]*animation: reel-open-top 700ms/);
-  assert.match(css, /\.reel-curtain-top,\s*\.reel-curtain-bottom,\s*\.reel-seam \{[^}]*display: none/);
-});
-
-test("localized headline uses locale-appropriate leading and the original tracking", () => {
-  const source = readFileSync(
-    new URL("../components/works-index/works-intro.tsx", import.meta.url),
-    "utf8"
-  );
-  // 字距沿用原有设计不随语言变化；仅行高按语言区分（中文放宽）
-  assert.match(source, /tracking-\[-0\.035em\]/);
-  assert.doesNotMatch(source, /tracking-\[0\.01em\]/);
-  assert.match(source, /leading-\[1\.05\]/);
-  assert.match(source, /leading-\[1\.18\]/);
-  assert.match(source, /locale === "en"/);
+  assert.match(css, /\.reel-seam \{\s*animation: reel-seam 700ms ease 350ms both;/);
+  assert.match(css, /\.reel-curtain-top \{\s*animation: reel-open-top 700ms cubic-bezier\(0\.7, 0, 0\.2, 1\) 570ms both;/);
+  assert.match(css, /\.reel-curtain-bottom \{\s*animation: reel-open-bottom 700ms cubic-bezier\(0\.7, 0, 0\.2, 1\) 570ms both;/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.reel-curtain-top,\s*\.reel-curtain-bottom,\s*\.reel-seam \{\s*display: none;/);
 });
 
 test("keeps selected work media before details in DOM order", () => {

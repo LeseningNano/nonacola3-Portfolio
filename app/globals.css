@@ -669,15 +669,15 @@ body::after {
 /* end 首访加载画面 */
 
 /* Works Showreel 开场：中线亮起后上下黑幕拉开（与首页加载画面同款）。
-   时间接在标题对焦点亮之后，与 works-intro.tsx 的 INTRO_TOTAL_MS 对应 */
+   黑幕在 570ms 后开始，700ms 后结束，与 works-intro.tsx 的 INTRO_TOTAL_MS = 1270 对应。 */
 .reel-curtain-top {
-  animation: reel-open-top 700ms cubic-bezier(0.7, 0, 0.2, 1) 1620ms both;
+  animation: reel-open-top 700ms cubic-bezier(0.7, 0, 0.2, 1) 570ms both;
 }
 .reel-curtain-bottom {
-  animation: reel-open-bottom 700ms cubic-bezier(0.7, 0, 0.2, 1) 1620ms both;
+  animation: reel-open-bottom 700ms cubic-bezier(0.7, 0, 0.2, 1) 570ms both;
 }
 .reel-seam {
-  animation: reel-seam 700ms ease 1400ms both;
+  animation: reel-seam 700ms ease 350ms both;
 }
 @keyframes reel-open-top {
   from { transform: translateY(0); }
