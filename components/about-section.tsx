@@ -28,16 +28,28 @@ export function AboutSection() {
             </Reveal>
 
             <Reveal
-              as="p"
+              as="div"
               variant="content-left"
               delay={420}
-              className="text-base md:text-lg 2xl:text-xl text-neutral-300 leading-relaxed max-w-2xl 2xl:max-w-3xl flex-1"
+              className="max-w-2xl 2xl:max-w-3xl flex-1"
             >
-              我是nonacola3，曾用名ナノナ。
-              <br />
-              进厂打工，业余玩AE，还在努力进步中。
-              <br />
-              想把脑海里的画面做成炫酷好看的作品，用它们讲故事。欢迎志同道合的朋友来聊。
+              <p className="flex flex-wrap items-baseline gap-x-3">
+                <span
+                  tabIndex={0}
+                  className="about-alias-trigger cursor-default text-xl md:text-2xl 2xl:text-3xl font-normal tracking-tight text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white"
+                  style={{ fontFamily: "var(--font-montserrat)" }}
+                >
+                  nonacola3
+                </span>
+                <span className="about-alias-mask">
+                  <span className="about-alias-text text-sm md:text-base 2xl:text-lg text-neutral-400">
+                    a.k.a. ナノナ
+                  </span>
+                </span>
+              </p>
+              <p className="mt-2 text-base md:text-lg 2xl:text-xl text-neutral-300 leading-relaxed">
+                自我迭代中
+              </p>
             </Reveal>
           </div>
 

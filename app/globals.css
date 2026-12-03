@@ -359,6 +359,31 @@ body::after {
   to { opacity: 0; transform: scale(0.94); }
 }
 
+/* About 名字悬停别名：仅在悬停/聚焦 nonacola3 时从右侧边缘滑入、移开滑出 */
+.about-alias-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: baseline;
+  pointer-events: none;
+}
+.about-alias-text {
+  display: inline-block;
+  transform: translateX(-100%);
+  opacity: 0;
+  transition: transform 420ms var(--ease-menu), opacity 320ms var(--ease-menu);
+}
+.about-alias-trigger:hover ~ .about-alias-mask .about-alias-text,
+.about-alias-trigger:focus-visible ~ .about-alias-mask .about-alias-text {
+  transform: translateX(0);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .about-alias-text {
+    transform: none;
+    transition: opacity 150ms ease;
+  }
+}
+
 @keyframes loading-bar {
   0% { transform: scaleX(0); }
   20% { transform: scaleX(0.3); }

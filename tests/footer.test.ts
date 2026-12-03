@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Footer } from "../components/footer";
@@ -44,11 +45,15 @@ test("about contact column is vertically centred and sized up on desktop", () =>
   assert.match(markup, /class="px-5 py-2\.5 [^"]*text-sm md:text-base"[^>]*>Bilibili/);
 });
 
-test("about bio uses the new copy, one sentence group per line", () => {
+test("about bio shows nonacola3 with hover slide-in alias and concise status line", () => {
   const markup = renderToStaticMarkup(createElement(AboutSection));
-  assert.match(
-    markup,
-    /我是nonacola3，曾用名ナノナ。<br\/>进厂打工，业余玩AE，还在努力进步中。<br\/>想把脑海里的画面做成炫酷好看的作品，用它们讲故事。欢迎志同道合的朋友来聊。/
-  );
-  assert.ok(!markup.includes("业余PV师"));
+  assert.match(markup, /class="about-alias-trigger[^"]*"[^>]*>nonacola3<\/span>/);
+  assert.match(markup, /class="about-alias-mask"[^>]*><span class="about-alias-text[^"]*">a\.k\.a\. ナノナ<\/span><\/span>/);
+  assert.match(markup, />自我迭代中</);
+  assert.ok(!markup.includes("进厂打工"));
+
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.about-alias-mask\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(css, /\.about-alias-text\s*\{[^}]*translateX\(-100%\)/);
+  assert.match(css, /\.about-alias-trigger:hover\s*~\s*\.about-alias-mask \.about-alias-text/);
 });
