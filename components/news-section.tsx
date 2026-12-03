@@ -20,7 +20,7 @@ export function NewsSection({ posts }: { posts: PostItem[] }) {
       <SectionDim />
       <div className="page-cap">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <SectionHeading title="news." subtitle="最新动态" />
+          <SectionHeading title="news." />
           <Reveal variant="content" delay={320} className="self-start md:self-auto">
             <Link href="/news" className="group inline-flex min-h-11 items-center gap-2 border border-neutral-400 px-5 py-2.5 text-xs tracking-widest text-neutral-300 transition-all duration-300 hover:border-white hover:text-white md:text-sm" style={BITCOUNT}>
               ALL NEWS

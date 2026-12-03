@@ -35,6 +35,7 @@ test("hero SSR renders the name as masked letters without a hidden state", () =>
   assert.match(markup, /--intro-delay:160ms/);
   assert.match(markup, /--intro-delay:280ms/);
   assert.doesNotMatch(markup, /data-hero-intro="pending"/);
+  assert.doesNotMatch(markup, /Video Portfolio/);
   assert.match(markup, /data-mobile-hero-primary="true"/);
 });
 

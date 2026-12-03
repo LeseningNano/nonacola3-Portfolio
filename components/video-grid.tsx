@@ -22,7 +22,7 @@ export function VideoGrid({ videos, showreel }: { videos: VideoRow[]; showreel?:
       <div className="px-6 pt-16 md:px-12 lg:px-16">
         <div className="page-cap">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <SectionHeading title="works." subtitle="精选视频作品与创作项目" />
+            <SectionHeading title="works." />
             <Reveal variant="content" delay={320} className="self-start md:self-auto">
               <Link
                 href="/works"

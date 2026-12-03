@@ -88,7 +88,7 @@ test("works section stages the title reveal before staggered content", () => {
   assert.match(markup, /ALL WORKS/);
   assert.match(markup, /href="\/works"/);
   assert.match(markup, /works\./);
-  assert.match(markup, /精选视频作品与创作项目/);
+  assert.doesNotMatch(markup, /精选视频作品与创作项目/);
 });
 
 test("news section stages title and content the same way", () => {
@@ -100,7 +100,7 @@ test("news section stages title and content the same way", () => {
   assert.match(markup, /data-reveal="content"/);
   assert.ok(!markup.includes("data-reveal-pending"));
   assert.match(markup, /news\./);
-  assert.match(markup, /最新动态/);
+  assert.doesNotMatch(markup, /最新动态/);
 });
 
 test("about section stages title and content the same way", () => {
@@ -110,7 +110,7 @@ test("about section stages title and content the same way", () => {
   assert.match(markup, /data-reveal="content-left"/);
   assert.ok(!markup.includes("data-reveal-pending"));
   assert.match(markup, /about\./);
-  assert.match(markup, /了解更多 &amp; 合作洽谈/);
+  assert.doesNotMatch(markup, /了解更多 &amp; 合作洽谈/);
 });
 
 test("homepage sections get a non-blocking dim transition layer", () => {

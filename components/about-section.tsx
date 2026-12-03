@@ -8,7 +8,7 @@ export function AboutSection() {
     <section id="about" className="relative w-full bg-[#0a0a0a] px-6 md:px-12 lg:px-16 pt-16 pb-8">
       <SectionDim />
       <div className="page-cap">
-        <SectionHeading title="about." subtitle="了解更多 & 合作洽谈" />
+        <SectionHeading title="about." />
 
         <div className="mt-10 flex flex-col md:flex-row md:items-center gap-10 md:gap-16">
           {/* 头像与简介成组，组内间距更紧；Contact 栏仍用较大间距隔开 */}

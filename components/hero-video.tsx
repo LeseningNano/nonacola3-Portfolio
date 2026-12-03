@@ -8,7 +8,6 @@ import { siteConfig } from "@/lib/config";
 import { DEFAULT_HERO_POSTER_URL } from "@/lib/hero";
 import {
   HERO_BUTTON_DELAY_MS,
-  HERO_SUBTITLE_DELAY_MS,
   getHeroLetters,
   resolvePendingIntroPhase,
   type HeroIntroPhase,
@@ -319,7 +318,7 @@ export function HeroVideo({ videoUrl, posterUrl }: { videoUrl: string | null; po
           <h1
             aria-label={siteConfig.name}
             data-hero-intro={introPhase}
-            className="mb-3 overflow-hidden text-4xl font-normal leading-[1.08] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl"
+            className="overflow-hidden text-4xl font-normal leading-[1.08] tracking-tight sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-9xl"
             style={{ fontFamily: "var(--font-montserrat)" }}
           >
             {getHeroLetters(siteConfig.name).map(({ char, delayMs }, index) => (
@@ -333,13 +332,6 @@ export function HeroVideo({ videoUrl, posterUrl }: { videoUrl: string | null; po
               </span>
             ))}
           </h1>
-          <p
-            data-hero-intro={introPhase}
-            className="hero-sub text-lg font-light text-neutral-400 sm:text-xl md:text-2xl lg:text-3xl xl:text-4xl"
-            style={{ fontFamily: "var(--font-montserrat)", "--intro-delay": `${HERO_SUBTITLE_DELAY_MS}ms` } as CSSProperties}
-          >
-            {siteConfig.title}
-          </p>
           <div
             data-hero-intro={introPhase}
             className="hero-sub"
