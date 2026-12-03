@@ -81,9 +81,24 @@ test("hover effects only apply from md and respect reduced motion", () => {
   );
   assert.match(markup, /▶ PLAY/);
   assert.match(markup, /md:group-hover:opacity-0/);
-  assert.match(markup, /md:group-hover:scale-x-100/);
+  assert.match(markup, /md:group-hover:bg-\[length:100%_1px\]/);
   assert.match(markup, /motion-reduce:transition-none/);
   assert.doesNotMatch(markup, /(?<!md:)group-hover:/);
+});
+
+test("title underline uses inline background-size so wrapped multi-line titles underline every line", () => {
+  const markup = renderToStaticMarkup(
+    createElement(WorkCard, {
+      work: { ...base, title: "[numb numb]注定无法成为你吗？" },
+      href: "/works/w1",
+      meta: "",
+      sizes: "100vw",
+    })
+  );
+  assert.match(markup, /bg-\[linear-gradient\(#fff,#fff\)\]/);
+  assert.match(markup, /bg-\[length:0%_1px\]/);
+  assert.match(markup, /md:group-hover:bg-\[length:100%_1px\]/);
+  assert.doesNotMatch(markup, /<h3[^>]*>[\s\S]*absolute inset-x-0 -bottom-0\.5[\s\S]*<\/h3>/);
 });
 
 test("card reveal is SSR-visible and has a reduced-motion fallback", () => {

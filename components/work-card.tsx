@@ -79,12 +79,9 @@ export function WorkCard({
         )}
         <div>
           <h3 className={size === "large" ? "text-lg md:text-xl" : "text-base"}>
-            <span className="relative">
+            {/* 用 inline 元素的 background-size 画悬停下划线，多行折行时每行都能从左到右完整铺满，不会像 absolute 那样只落在最后一行 */}
+            <span className="bg-[linear-gradient(#fff,#fff)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-[450ms] [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:group-hover:bg-[length:100%_1px] md:group-focus-visible:bg-[length:100%_1px]">
               {work.title}
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-0 -bottom-0.5 h-px origin-left scale-x-0 bg-white transition-transform duration-[450ms] [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:group-hover:scale-x-100 md:group-focus-visible:scale-x-100"
-              />
             </span>
           </h3>
           {meta && <p className="mt-1 text-[13px] text-neutral-400">{meta}</p>}
