@@ -14,7 +14,6 @@ import {
 } from "../components/navbar";
 import {
   getActiveNavSection,
-  getPortfolioMenuPrimary,
   getScrollProgress,
   shouldGateNavbarOnIntro,
   shouldShowScrollProgress,
@@ -38,14 +37,7 @@ const sampleVideo: VideoRow = {
   date: null,
 };
 
-test("homepage hero call to action links to the Works index", () => {
-  const markup = renderToStaticMarkup(createElement(HeroVideo, { videoUrl: null }));
-
-  assert.match(markup, /href="\/works"/);
-  assert.match(markup, /跳转至 works\./);
-});
-
-test("homepage hero shows a scroll hint beside the call to action", () => {
+test("homepage hero shows a scroll hint beside the archive entries", () => {
   const markup = renderToStaticMarkup(createElement(HeroVideo, { videoUrl: null }));
 
   assert.match(markup, /SCROLL/);
@@ -72,7 +64,7 @@ test("homepage Hero supports a custom poster and retains the bundled fallback", 
   assert.match(blank, /hero-poster\.webp/);
 });
 
-test("homepage hero groups identity and Works action over a mobile bottom gradient", () => {
+test("homepage hero groups identity and archive entries over a mobile bottom gradient", () => {
   const markup = renderToStaticMarkup(createElement(HeroVideo, { videoUrl: null }));
 
   assert.match(markup, /data-mobile-hero-primary="true"/);
@@ -91,18 +83,16 @@ test("homepage works section links to the works index page", () => {
   assert.match(markup, /ALL WORKS/);
 });
 
-test("portfolio menu enters Works from the homepage and other non-Works routes", () => {
-  const expected = { id: "works", label: "WORKS", href: "/works", direction: "forward" };
-
-  assert.deepEqual(getPortfolioMenuPrimary("/"), expected);
-  assert.deepEqual(getPortfolioMenuPrimary("/news/example"), expected);
-});
-
-test("portfolio menu returns Home throughout the Works route tree", () => {
-  const expected = { id: "home", label: "HOME", href: "/", direction: "back" };
-
-  assert.deepEqual(getPortfolioMenuPrimary("/works"), expected);
-  assert.deepEqual(getPortfolioMenuPrimary("/works/example"), expected);
+test("desktop and mobile navbar menus include Works in the homepage section anchors", () => {
+  const source = readFileSync(new URL("../components/navbar.tsx", import.meta.url), "utf8");
+  const mobileMenuStart = source.indexOf("{mounted && (");
+  assert.ok(mobileMenuStart > 0);
+  assert.match(source, /\{ id: "works", label: "WORKS" \}/);
+  for (const menu of [source.slice(0, mobileMenuStart), source.slice(mobileMenuStart)]) {
+    assert.match(menu, /SECTIONS\.map\(/);
+    assert.match(menu, /<a\s+key=\{s\.id\}[\s\S]*?href=\{\`\/#\$\{s\.id\}\`\}\s+onClick=\{\(event\) => handleSectionClick\(event, s\.id\)\}/);
+    assert.doesNotMatch(menu, /s\.id === "works"|href="\/works"|primaryItem/);
+  }
 });
 
 test("navbar intro gating applies only to the homepage and works index", () => {

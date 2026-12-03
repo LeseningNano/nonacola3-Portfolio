@@ -35,9 +35,25 @@ test("hero SSR renders the name as masked letters without a hidden state", () =>
   assert.match(markup, /--intro-delay:160ms/);
   assert.match(markup, /--intro-delay:280ms/);
   assert.doesNotMatch(markup, /data-hero-intro="pending"/);
-  // 现有文案与结构不变
-  assert.match(markup, /跳转至 works\./);
   assert.match(markup, /data-mobile-hero-primary="true"/);
+});
+
+test("hero shows a primary Works link followed by a secondary News link on both layouts", () => {
+  const markup = renderToStaticMarkup(createElement(HeroVideo, { videoUrl: null }));
+  const entries = [...markup.matchAll(/<a\b([^>]*\bhref="\/(works|news)"[^>]*)>(WORKS|NEWS)<svg/g)];
+
+  assert.deepEqual(entries.map(([, , route, label]) => [route, label]), [
+    ["works", "WORKS"],
+    ["news", "NEWS"],
+    ["works", "WORKS"],
+    ["news", "NEWS"],
+  ]);
+  for (const [, attributes, route] of entries) {
+    const classes = attributes.match(/class="([^"]*)"/)?.[1].split(" ");
+    assert.ok(classes);
+    assert.equal(classes.includes("border"), route === "works");
+  }
+  assert.doesNotMatch(markup, /跳转至 works\./);
 });
 
 test("hero intro CSS masks letters and has a reduced-motion fallback", () => {

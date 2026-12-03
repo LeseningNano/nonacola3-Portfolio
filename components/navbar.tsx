@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { siteConfig } from "@/lib/config";
 import {
   NAV_SECTION_IDS,
   getActiveNavSection,
   getNavbarInnerClass,
-  getPortfolioMenuPrimary,
   getScrollProgress,
   shouldGateNavbarOnIntro,
   shouldShowScrollProgress,
@@ -78,7 +77,6 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openRafRef = useRef(0);
-  const primaryItem = getPortfolioMenuPrimary(pathname);
   const [activeSection, setActiveSection] = useState<NavSectionId | null>(null);
   const [hoveredSection, setHoveredSection] = useState<NavSectionId | null>(null);
   const linkRefs = useRef<Partial<Record<NavSectionId, HTMLAnchorElement | null>>>({});
@@ -172,11 +170,11 @@ export function Navbar() {
     }, 320);
   }
 
-  function handleSectionClick(e: React.MouseEvent, id: string) {
+  function handleSectionClick(e: React.MouseEvent<HTMLAnchorElement>, id: NavSectionId) {
     e.preventDefault();
     closeMenu();
     const container = document.getElementById("main-scroll");
-    const el = document.getElementById(id);
+    const el = pathname === "/" ? document.getElementById(id) : null;
     if (container && el) {
       container.dispatchEvent(
         new CustomEvent("smooth-scroll-to", { detail: { target: el.offsetTop } })
@@ -317,48 +315,25 @@ export function Navbar() {
             className="relative hidden items-center gap-10 md:flex"
             onMouseLeave={() => setHoveredSection(null)}
           >
-            {SECTIONS.map((s) => {
-              const className = `py-2 text-[13px] tracking-[0.2em] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                activeSection === s.id ? "text-white" : "text-neutral-300 hover:text-white"
-              }`;
-              const hoverProps = {
-                onMouseEnter: () => setHoveredSection(s.id),
-                onFocus: () => setHoveredSection(s.id),
-                onBlur: () => setHoveredSection(null),
-              };
-
-              if (s.id === "works") {
-                return (
-                  <Link
-                    key={s.id}
-                    ref={(el) => {
-                      linkRefs.current.works = el;
-                    }}
-                    href="/works"
-                    aria-current={pathname === "/works" ? "page" : undefined}
-                    className={className}
-                    {...hoverProps}
-                  >
-                    {s.label}
-                  </Link>
-                );
-              }
-
-              return (
-                <a
-                  key={s.id}
-                  ref={(el) => {
-                    linkRefs.current[s.id] = el;
-                  }}
-                  href={`/#${s.id}`}
-                  onClick={(event) => handleSectionClick(event, s.id)}
-                  className={className}
-                  {...hoverProps}
-                >
-                  {s.label}
-                </a>
-              );
-            })}
+            {SECTIONS.map((s) => (
+              <a
+                key={s.id}
+                ref={(el) => {
+                  linkRefs.current[s.id] = el;
+                }}
+                href={`/#${s.id}`}
+                onClick={(event) => handleSectionClick(event, s.id)}
+                onMouseEnter={() => setHoveredSection(s.id)}
+                onFocus={() => setHoveredSection(s.id)}
+                onBlur={() => setHoveredSection(null)}
+                aria-current={activeSection === s.id ? "location" : undefined}
+                className={`py-2 text-[13px] tracking-[0.2em] transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+                  activeSection === s.id ? "text-white" : "text-neutral-300 hover:text-white"
+                }`}
+              >
+                {s.label}
+              </a>
+            ))}
             <span
               ref={underlineRef}
               aria-hidden="true"
@@ -386,35 +361,23 @@ export function Navbar() {
           style={{ transitionTimingFunction: "var(--ease-menu)" }}
         >
           <div className="flex-1 flex flex-col items-start justify-center px-6 gap-1">
-            {SECTIONS.map((s, i) => {
-              const className = "text-3xl py-2 text-neutral-300 hover:text-white transition-colors animate-fade-in opacity-0";
-              const style = {
-                fontFamily: "var(--font-bitcount)",
-                animationDelay: `${i * 60}ms`,
-              };
-
-              if (s.id === "works") {
-                return (
-                  <Link key={s.id} href={primaryItem.href} onClick={closeMenu} className={`${className} inline-flex items-center gap-3`} style={style}>
-                    {primaryItem.direction === "back" && <ArrowLeft aria-hidden="true" className="h-6 w-6" />}
-                    <span>{primaryItem.label}</span>
-                    {primaryItem.direction === "forward" && <ArrowRight aria-hidden="true" className="h-6 w-6" />}
-                  </Link>
-                );
-              }
-
-              return (
-                <a
-                  key={s.id}
-                  href={`/#${s.id}`}
-                  onClick={(event) => handleSectionClick(event, s.id)}
-                  className={className}
-                  style={style}
-                >
-                  {s.label}
-                </a>
-              );
-            })}
+            {SECTIONS.map((s, i) => (
+              <a
+                key={s.id}
+                href={`/#${s.id}`}
+                onClick={(event) => handleSectionClick(event, s.id)}
+                aria-current={activeSection === s.id ? "location" : undefined}
+                className={`text-3xl py-2 transition-colors animate-fade-in opacity-0 ${
+                  activeSection === s.id ? "text-white" : "text-neutral-300 hover:text-white"
+                }`}
+                style={{
+                  fontFamily: "var(--font-bitcount)",
+                  animationDelay: `${i * 60}ms`,
+                }}
+              >
+                {s.label}
+              </a>
+            ))}
           </div>
         </div>
       )}
