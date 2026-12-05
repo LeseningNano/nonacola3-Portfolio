@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, ArrowUpRight, Play } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
@@ -8,7 +9,13 @@ import { ServerNotice } from "@/components/server-notice";
 import { ShowreelModal } from "@/components/showreel-modal";
 import { siteConfig } from "@/lib/config";
 import { DEFAULT_HERO_POSTER_URL } from "@/lib/hero";
-import { formatWorksCount, HOME_HUD_NEWS_LIMIT, type HudNewsEntry } from "@/lib/home-hud";
+import {
+  formatWorksCount,
+  HOME_HUD_NEWS_LIMIT,
+  HOME_HUD_WORKS_LIMIT,
+  type HudNewsEntry,
+  type HudWorkEntry,
+} from "@/lib/home-hud";
 import type { SiteNoticeValue } from "@/lib/site-notice";
 import { HudInfoDrawer } from "./hud-info-drawer";
 
@@ -16,6 +23,7 @@ export interface HomeHudProps {
   heroVideoUrl: string | null;
   heroPosterUrl: string | null;
   worksCount: number;
+  latestWorks?: HudWorkEntry[];
   newsItems: HudNewsEntry[];
   showreel: { showreelUrl: string; videoType: "url" | "upload" };
   siteNotice: SiteNoticeValue | null;
@@ -70,24 +78,107 @@ function BackdropVideo({ src }: { src: string }) {
   );
 }
 
-function NewsFeed({ items }: { items: HudNewsEntry[] }) {
+function LatestWorks({ items }: { items: HudWorkEntry[] }) {
   return (
-    <section aria-labelledby="hud-news-title" className="border border-white/15 bg-[#0a0a0d]/72 px-3.5 py-3 backdrop-blur-md">
+    <section
+      aria-labelledby="hud-latest-works-title"
+      className="border border-white/15 bg-[#0a0a0d]/72 px-3.5 py-3 backdrop-blur-md 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
+    >
       <div className="flex items-center justify-between gap-3" style={monoFont}>
-        <h2 id="hud-news-title" className="text-[10px] tracking-[0.22em] text-white/45">NEWS FEED</h2>
-        <Link href="/news" className={`inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white md:min-h-7 md:min-w-0 ${focusRing}`}>
+        <h2
+          id="hud-latest-works-title"
+          className="text-[10px] tracking-[0.22em] text-white/45 2xl:text-[11px] min-[2000px]:text-xs"
+        >
+          LATEST WORKS
+        </h2>
+        <Link
+          href="/works"
+          className={`inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white md:min-h-7 md:min-w-0 2xl:text-xs ${focusRing}`}
+        >
           ALL <span className="ml-1" aria-hidden="true">↗</span>
         </Link>
       </div>
       {items.length === 0 ? (
-        <p className="py-2 text-xs text-neutral-500">暂无动态。</p>
+        <p className="py-2 text-xs text-neutral-500 2xl:text-sm">暂无作品。</p>
+      ) : (
+        <div className="mt-1.5 grid grid-cols-2 gap-2.5 2xl:mt-2 2xl:gap-3 min-[2000px]:gap-4">
+          {items.slice(0, HOME_HUD_WORKS_LIMIT).map((work) => (
+            <IntentPrefetchLink
+              key={work.id}
+              href={work.href}
+              className={`group block min-w-0 ${focusRing}`}
+            >
+              <div
+                data-vt-id={work.id}
+                className="relative aspect-video overflow-hidden border border-white/12 bg-neutral-900"
+              >
+                {work.thumbnail ? (
+                  <Image
+                    src={work.thumbnail}
+                    alt=""
+                    fill
+                    unoptimized={work.thumbnail.startsWith("/media/thumbnail")}
+                    sizes="(min-width: 2000px) 295px, (min-width: 1536px) 250px, (min-width: 1024px) 210px, 45vw"
+                    className="object-cover transition-transform duration-500 motion-reduce:transition-none md:group-hover:scale-105"
+                  />
+                ) : (
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <Play aria-hidden="true" className="size-6 text-neutral-600" />
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-black/20 transition-opacity duration-300 motion-reduce:transition-none md:group-hover:opacity-0"
+                />
+              </div>
+              <p className="mt-1.5 truncate text-xs text-neutral-200 transition-colors group-hover:text-white 2xl:mt-2 2xl:text-sm min-[2000px]:text-[15px]">
+                {work.title}
+              </p>
+              {work.meta && (
+                <p
+                  className="mt-0.5 truncate text-[10px] tracking-wider text-neutral-400 2xl:text-[11px] min-[2000px]:text-xs"
+                  style={monoFont}
+                >
+                  {work.meta}
+                </p>
+              )}
+            </IntentPrefetchLink>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function NewsFeed({ items }: { items: HudNewsEntry[] }) {
+  return (
+    <section
+      aria-labelledby="hud-news-title"
+      className="border border-white/15 bg-[#0a0a0d]/72 px-3.5 py-3 backdrop-blur-md 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
+    >
+      <div className="flex items-center justify-between gap-3" style={monoFont}>
+        <h2
+          id="hud-news-title"
+          className="text-[10px] tracking-[0.22em] text-white/45 2xl:text-[11px] min-[2000px]:text-xs"
+        >
+          NEWS FEED
+        </h2>
+        <Link
+          href="/news"
+          className={`inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white md:min-h-7 md:min-w-0 2xl:text-xs ${focusRing}`}
+        >
+          ALL <span className="ml-1" aria-hidden="true">↗</span>
+        </Link>
+      </div>
+      {items.length === 0 ? (
+        <p className="py-2 text-xs text-neutral-500 2xl:text-sm">暂无动态。</p>
       ) : (
         <ul>
           {items.slice(0, HOME_HUD_NEWS_LIMIT).map((item) => {
-            const rowClass = "flex min-h-11 items-center gap-3 text-sm text-neutral-300 md:min-h-8";
+            const rowClass = "flex min-h-11 items-center gap-3 text-sm text-neutral-300 md:min-h-8 2xl:min-h-9 2xl:text-[15px] min-[2000px]:min-h-10 min-[2000px]:text-base";
             const content = (
               <>
-                <span className="shrink-0 translate-y-[0.09em] text-xs text-neutral-400" style={pixelFont}>{item.date}</span>
+                <span className="shrink-0 translate-y-[0.09em] text-xs text-neutral-400 2xl:text-[13px] min-[2000px]:text-sm" style={pixelFont}>{item.date}</span>
                 <span className="min-w-0 flex-1 truncate">{item.text}</span>
               </>
             );
@@ -96,7 +187,7 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
                 {item.href ? (
                   <IntentPrefetchLink href={item.href} className={`group ${rowClass} hover:text-white ${focusRing}`}>
                     {content}
-                    <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-neutral-400 transition-transform motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none" />
+                    <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-neutral-400 transition-transform motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none 2xl:size-4" />
                   </IntentPrefetchLink>
                 ) : (
                   <div className={rowClass}>{content}</div>
@@ -110,7 +201,16 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
   );
 }
 
-export function HomeHud({ heroVideoUrl, heroPosterUrl, worksCount, newsItems, showreel, siteNotice, year = 2026 }: HomeHudProps) {
+export function HomeHud({
+  heroVideoUrl,
+  heroPosterUrl,
+  worksCount,
+  latestWorks = [],
+  newsItems,
+  showreel,
+  siteNotice,
+  year = 2026,
+}: HomeHudProps) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [showShowreel, setShowShowreel] = useState(false);
   const videoUrl = heroVideoUrl?.trim();
@@ -139,31 +239,31 @@ export function HomeHud({ heroVideoUrl, heroPosterUrl, worksCount, newsItems, sh
         </div>
 
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 hidden border-white/30 md:block">
-          <span className="absolute top-4 left-4 size-4 border-t border-l border-inherit" />
-          <span className="absolute top-4 right-4 size-4 border-t border-r border-inherit" />
-          <span className="absolute bottom-4 left-4 size-4 border-b border-l border-inherit" />
-          <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit" />
+          <span className="absolute top-4 left-4 size-4 border-t border-l border-inherit 2xl:top-6 2xl:left-6 2xl:size-5 min-[2000px]:size-6" />
+          <span className="absolute top-4 right-4 size-4 border-t border-r border-inherit 2xl:top-6 2xl:right-6 2xl:size-5 min-[2000px]:size-6" />
+          <span className="absolute bottom-4 left-4 size-4 border-b border-l border-inherit 2xl:bottom-6 2xl:left-6 2xl:size-5 min-[2000px]:size-6" />
+          <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit 2xl:right-6 2xl:bottom-6 2xl:size-5 min-[2000px]:size-6" />
         </div>
 
-        <div className="pointer-events-none absolute inset-x-5 top-6 z-10 flex items-center justify-between gap-4 text-[10px] tracking-[0.18em] text-white/45 md:inset-x-12 md:text-[11px]" style={monoFont}>
-          <span className="inline-flex items-center gap-2.5"><span aria-hidden="true" className="size-1.5 bg-white" />{videoUrl ? "LIVE REEL" : "PORTFOLIO"}</span>
+        <div className="pointer-events-none absolute inset-x-5 top-6 z-10 flex items-center justify-between gap-4 text-[10px] tracking-[0.18em] text-white/45 md:inset-x-12 md:text-[11px] 2xl:inset-x-16 2xl:top-8 2xl:text-xs min-[2000px]:inset-x-20 min-[2000px]:top-9 min-[2000px]:text-[13px]" style={monoFont}>
+          <span className="inline-flex items-center gap-2.5"><span aria-hidden="true" className="size-1.5 bg-white 2xl:size-2" />{videoUrl ? "LIVE REEL" : "PORTFOLIO"}</span>
           <span>NONACOLA3.COM · {year}</span>
         </div>
 
         <ServerNotice notice={siteNotice} />
 
-        <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-8 px-5 pt-16 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-4 md:px-12 md:pb-12">
-          <h1 className="text-5xl leading-[0.98] font-normal tracking-[-0.03em] sm:text-6xl md:text-7xl md:max-lg:text-[clamp(3rem,7vw,4.5rem)] xl:text-8xl" style={{ fontFamily: "var(--font-montserrat)" }}>
-            {siteConfig.name}
-          </h1>
+        <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-6 px-5 pt-16 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
+          <div className="flex w-full min-w-0 flex-col gap-4 md:w-[300px] lg:w-[360px] xl:w-[420px] 2xl:w-[480px] 2xl:gap-5 min-[2000px]:w-[560px] min-[2000px]:gap-6">
+            <h1 className="text-5xl leading-[0.95] font-normal tracking-[-0.03em] sm:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]" style={{ fontFamily: "var(--font-montserrat)" }}>
+              {siteConfig.name}
+            </h1>
 
-          <div className="flex w-full min-w-0 flex-col gap-2.5 md:w-[360px] lg:w-[380px]">
-            <div className="grid grid-cols-[1.35fr_1fr] gap-2" style={pixelFont}>
-              <Link href="/works" className={`group flex min-h-12 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white motion-reduce:transition-none ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
+            <div className="grid grid-cols-[1.35fr_1fr] gap-2 2xl:gap-2.5 min-[2000px]:gap-3" style={pixelFont}>
+              <Link href="/works" className={`group flex min-h-12 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
                 <span className="leading-none translate-y-[0.09em]">WORKS</span>
-                <span className="flex items-center gap-2 text-xs" style={monoFont}>
+                <span className="flex items-center gap-2 text-xs 2xl:text-[13px] min-[2000px]:text-sm" style={monoFont}>
                   <span>{formatWorksCount(worksCount)}</span>
-                  <ArrowUpRight aria-hidden="true" className="size-4 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none" />
+                  <ArrowUpRight aria-hidden="true" className="size-4 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none 2xl:size-5" />
                 </span>
               </Link>
               {hasShowreel && (
@@ -173,14 +273,17 @@ export function HomeHud({ heroVideoUrl, heroPosterUrl, worksCount, newsItems, sh
                     setInfoOpen(false);
                     setShowShowreel(true);
                   }}
-                  className={`flex min-h-12 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 motion-reduce:transition-none ${focusRing}`}
+                  className={`flex min-h-12 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing}`}
                 >
                   <span className="leading-none translate-y-[0.09em]">REEL</span>
-                  <Play aria-hidden="true" className="size-3.5" />
+                  <Play aria-hidden="true" className="size-3.5 2xl:size-4 min-[2000px]:size-4.5" />
                 </button>
               )}
             </div>
+          </div>
 
+          <div className="flex w-full min-w-0 flex-col gap-2.5 md:w-[330px] lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5">
+            <LatestWorks items={latestWorks} />
             <NewsFeed items={newsItems} />
             <HudInfoDrawer open={infoOpen} onOpenChange={setInfoOpen} />
           </div>

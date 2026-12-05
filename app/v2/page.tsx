@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { HomeHud } from "@/components/home-hud/home-hud";
 import { getHero, getPublishedPosts, getShowreel, getSiteNotice, getVideos } from "@/lib/data";
 import { resolveHeroMedia } from "@/lib/hero";
-import { buildHudNewsItems, HOME_HUD_NEWS_LIMIT } from "@/lib/home-hud";
+import { buildHudLatestWorks, buildHudNewsItems, HOME_HUD_NEWS_LIMIT } from "@/lib/home-hud";
 import { resolveShowreel } from "@/lib/showreel";
 import { resolveSiteNotice } from "@/lib/site-notice";
 import type { PostItem } from "@/lib/types";
@@ -26,6 +26,7 @@ export default async function HomePreview() {
   const hero = resolveHeroMedia(heroRecord);
   const showreel = resolveShowreel(showreelRecord);
   const worksCount = videos.length;
+  const latestWorks = buildHudLatestWorks(videos);
   const serializedPosts: PostItem[] = posts.slice(0, HOME_HUD_NEWS_LIMIT).map((post) => ({
     id: post.id,
     title: post.title,
@@ -41,6 +42,7 @@ export default async function HomePreview() {
       heroVideoUrl={hero?.blobUrl ?? null}
       heroPosterUrl={hero?.posterUrl ?? null}
       worksCount={worksCount}
+      latestWorks={latestWorks}
       newsItems={newsItems}
       showreel={{ showreelUrl: showreel.showreelUrl, videoType: showreel.videoType }}
       siteNotice={resolveSiteNotice(noticeRecord)}

@@ -72,15 +72,15 @@ export function HudInfoDrawer({
         aria-expanded={open}
         aria-controls="hud-info-panel"
         onClick={() => onOpenChange(!open)}
-        className="flex min-h-11 w-full items-center gap-2.5 border border-white/15 bg-[#0a0a0d]/72 px-3.5 text-left text-white backdrop-blur-md transition-colors hover:border-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none"
+        className="flex min-h-11 w-full items-center gap-2.5 border border-white/15 bg-[#0a0a0d]/72 px-3.5 text-left text-white backdrop-blur-md transition-colors hover:border-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none 2xl:min-h-[52px] 2xl:gap-3 2xl:px-4 min-[2000px]:min-h-14 min-[2000px]:px-5"
         style={{ fontFamily: "var(--font-jetbrains-mono)" }}
       >
-        <Image src="/avatar.webp" alt="" width={24} height={24} className="size-6 object-cover" />
-        <span className="text-xs tracking-[0.2em]">INFO</span>
-        <span className="text-[10px] tracking-wider text-neutral-400">PROFILE · CONTACT</span>
+        <Image src="/avatar.webp" alt="" width={28} height={28} className="size-6 object-cover 2xl:size-7" />
+        <span className="text-xs tracking-[0.2em] 2xl:text-[13px] min-[2000px]:text-sm">INFO</span>
+        <span className="text-[10px] tracking-wider text-neutral-400 2xl:text-[11px] min-[2000px]:text-xs">PROFILE · CONTACT</span>
         <Plus
           aria-hidden="true"
-          className={`ml-auto size-4 shrink-0 transition-transform duration-[220ms] ease-(--ease-menu) motion-reduce:transition-none ${open ? "rotate-45" : ""}`}
+          className={`ml-auto size-4 shrink-0 transition-transform duration-[220ms] ease-(--ease-menu) motion-reduce:transition-none 2xl:size-5 ${open ? "rotate-45" : ""}`}
         />
       </button>
 
@@ -95,30 +95,30 @@ export function HudInfoDrawer({
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="mb-2 grid gap-3 border border-white/15 bg-[#0a0a0d]/72 p-3.5 backdrop-blur-md">
-            <div className="flex items-center gap-3">
-              <Image src="/avatar.webp" alt="" width={48} height={48} className="size-12 border border-white/20 object-cover" />
+          <div className="mb-2 grid gap-3 border border-white/15 bg-[#0a0a0d]/72 p-3.5 backdrop-blur-md 2xl:mb-3 2xl:gap-3.5 2xl:p-4 min-[2000px]:gap-4 min-[2000px]:p-5">
+            <div className="flex items-center gap-3 2xl:gap-3.5">
+              <Image src="/avatar.webp" alt="" width={56} height={56} className="size-12 border border-white/20 object-cover 2xl:size-14" />
               <div>
                 <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-base" style={{ fontFamily: "var(--font-montserrat)" }}>{siteConfig.name}</span>
-                  <span className="text-xs text-neutral-400">a.k.a. ナノナ</span>
+                  <span className="text-base 2xl:text-lg min-[2000px]:text-xl" style={{ fontFamily: "var(--font-montserrat)" }}>{siteConfig.name}</span>
+                  <span className="text-xs text-neutral-400 2xl:text-[13px]">a.k.a. ナノナ</span>
                 </div>
-                <p className="mt-0.5 text-xs text-neutral-300">自我迭代中</p>
+                <p className="mt-0.5 text-xs text-neutral-300 2xl:text-sm">自我迭代中</p>
               </div>
             </div>
 
             <div className="flex items-center justify-between gap-2 border-y border-white/15" style={{ fontFamily: "var(--font-jetbrains-mono)" }}>
-              <a href={`mailto:${siteConfig.email}`} className="inline-flex min-h-11 min-w-0 items-center truncate text-xs text-neutral-300 hover:text-white focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none">
+              <a href={`mailto:${siteConfig.email}`} className="inline-flex min-h-11 min-w-0 items-center truncate text-xs text-neutral-300 hover:text-white focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none 2xl:text-[13px] min-[2000px]:text-sm">
                 {siteConfig.email}
               </a>
-              <button type="button" onClick={copyEmail} className="min-h-11 min-w-[4.5rem] px-1 text-right text-[10px] tracking-wider text-neutral-400 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+              <button type="button" onClick={copyEmail} className="min-h-11 min-w-[4.5rem] px-1 text-right text-[10px] tracking-wider text-neutral-400 hover:text-white focus-visible:outline-2 focus-visible:outline-white 2xl:text-xs">
                 <span aria-live="polite">{copyCount ? "COPIED" : "COPY"}</span>
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-4 gap-1.5 2xl:gap-2">
               {socialLinks.map(({ name, url }) => (
-                <a key={name} href={url} target="_blank" rel="noopener noreferrer" className="grid min-h-11 place-items-center border border-white/15 px-1 text-center text-[11px] text-neutral-300 transition-colors hover:border-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none">
+                <a key={name} href={url} target="_blank" rel="noopener noreferrer" className="grid min-h-11 place-items-center border border-white/15 px-1 text-center text-[11px] text-neutral-300 transition-colors hover:border-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none 2xl:text-xs min-[2000px]:min-h-12 min-[2000px]:text-[13px]">
                   {name}
                 </a>
               ))}

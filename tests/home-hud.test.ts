@@ -5,7 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { HomeHudProps } from "../components/home-hud/home-hud";
 import { siteConfig, socialLinks } from "../lib/config";
-import { buildHudNewsItems, formatWorksCount } from "../lib/home-hud";
+import { buildHudLatestWorks, buildHudNewsItems, formatWorksCount } from "../lib/home-hud";
 import type { PostItem } from "../lib/types";
 
 const posts: PostItem[] = [
@@ -65,6 +65,53 @@ test("HUD news accepts an explicit limit", () => {
   assert.deepEqual(buildHudNewsItems(posts, 0), []);
 });
 
+const sampleVideos = [
+  {
+    id: "work-old",
+    title: "Older Work",
+    category: "PV",
+    thumbnail: null,
+    date: "2024-03-01T00:00:00.000Z",
+    createdAt: "2026-12-01T00:00:00.000Z",
+  },
+  {
+    id: "work-newest",
+    title: "Newest MV",
+    category: "MV",
+    thumbnail: "https://kq4mwotlyfyzycmp.public.blob.vercel-storage.com/thumb-newest.webp",
+    date: new Date("2026-11-20T00:00:00.000Z"),
+    createdAt: new Date("2026-11-21T00:00:00.000Z"),
+  },
+  {
+    id: "work-second",
+    title: "Recent Cut",
+    category: "MAD",
+    thumbnail: "/local-thumb.webp",
+    date: null,
+    createdAt: "2026-10-15T00:00:00.000Z",
+  },
+];
+
+test("HUD latest works selects two newest videos by date or createdAt and proxies Blob thumbnails", () => {
+  assert.deepEqual(buildHudLatestWorks(sampleVideos), [
+    {
+      id: "work-newest",
+      title: "Newest MV",
+      thumbnail: "/media/thumbnail?url=https%3A%2F%2Fkq4mwotlyfyzycmp.public.blob.vercel-storage.com%2Fthumb-newest.webp",
+      meta: "2026 · MV",
+      href: "/works/work-newest",
+    },
+    {
+      id: "work-second",
+      title: "Recent Cut",
+      thumbnail: "/local-thumb.webp",
+      meta: "MAD",
+      href: "/works/work-second",
+    },
+  ]);
+  assert.deepEqual(buildHudLatestWorks(sampleVideos, 0), []);
+});
+
 async function renderHud(overrides: Partial<HomeHudProps> = {}) {
   assert.ok(existsSync("components/home-hud/home-hud.tsx"), "HomeHud component is missing");
   const { HomeHud } = await import("../components/home-hud/home-hud");
@@ -72,6 +119,7 @@ async function renderHud(overrides: Partial<HomeHudProps> = {}) {
     heroVideoUrl: "/hero.mp4",
     heroPosterUrl: null,
     worksCount: 7,
+    latestWorks: buildHudLatestWorks(sampleVideos),
     newsItems: buildHudNewsItems(posts, 3),
     showreel: { showreelUrl: "/reel.mp4", videoType: "upload" },
     siteNotice: null,
@@ -80,7 +128,7 @@ async function renderHud(overrides: Partial<HomeHudProps> = {}) {
   }));
 }
 
-test("HomeHud prerenders the viewport, poster, title, and primary actions", async () => {
+test("HomeHud prerenders the viewport, poster, left title+actions cluster, and right latest works above news", async () => {
   const markup = await renderHud();
   assert.match(markup, /min-h-\[100dvh\][^\"]*md:h-screen md:overflow-hidden/);
   assert.match(markup, /<h1[^>]*>nonacola3<\/h1>/);
@@ -90,18 +138,37 @@ test("HomeHud prerenders the viewport, poster, title, and primary actions", asyn
   assert.doesNotMatch(markup, /<video\b/);
   assert.match(markup, /<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS<(?:(?!<\/a>).)*>07</);
   assert.match(markup, /<button[^>]*>(?:(?!<\/button>).)*>REEL</);
+  assert.match(markup, />LATEST WORKS</);
+  assert.match(markup, /href="\/works\/work-newest"/);
+  assert.match(markup, /data-vt-id="work-newest"/);
+  assert.match(markup, /Newest MV/);
+  assert.match(markup, /href="\/works\/work-second"/);
+  assert.match(markup, /Recent Cut/);
+
+  // Verify ordering: h1 -> WORKS/REEL (left cluster) -> LATEST WORKS -> NEWS FEED -> INFO
+  const h1Index = markup.indexOf(">nonacola3</h1>");
+  const worksActionIndex = markup.indexOf(">WORKS<");
+  const latestWorksIndex = markup.indexOf(">LATEST WORKS<");
+  const newsFeedIndex = markup.indexOf(">NEWS FEED<");
+  const infoIndex = markup.indexOf(">INFO<");
+  assert.ok(h1Index > -1 && worksActionIndex > h1Index, "WORKS action should follow nonacola3 on the left");
+  assert.ok(latestWorksIndex > worksActionIndex, "LATEST WORKS should appear in the right stack after left actions");
+  assert.ok(newsFeedIndex > latestWorksIndex, "LATEST WORKS should sit above NEWS FEED");
+  assert.ok(infoIndex > newsFeedIndex, "INFO should sit below NEWS FEED");
 });
 
-test("HomeHud spans the Works action and shows the news empty state without a reel", async () => {
+test("HomeHud spans the Works action and shows empty states without a reel, works, or news", async () => {
   const markup = await renderHud({
     heroVideoUrl: null,
+    latestWorks: [],
     newsItems: [],
     showreel: { showreelUrl: " ", videoType: "url" },
   });
-  const worksLink = markup.match(/<a[^>]*href="\/works"[^>]*>/)?.[0] ?? "";
+  const worksLink = markup.match(/<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS</)?.[0] ?? "";
   assert.match(worksLink, /\bcol-span-2\b/);
   assert.doesNotMatch(markup, />REEL</);
   assert.match(markup, />PORTFOLIO</);
+  assert.match(markup, />暂无作品。<\/p>/);
   assert.match(markup, />暂无动态。<\/p>/);
   assert.match(markup, /href="\/news"[^>]*>ALL/);
 });
@@ -186,11 +253,13 @@ test("/v2 is a static noindex preview and passes only a count and formatted news
   assert.match(source, /export const revalidate = 300;/);
   assert.match(source, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
   assert.match(source, /const worksCount = videos\.length;/);
+  assert.match(source, /const latestWorks = buildHudLatestWorks\(videos\);/);
   assert.match(source, /createdAt:\s*new Date\(post\.createdAt\)\.toISOString\(\)/);
   assert.doesNotMatch(source, /post\.createdAt\.toISOString\(\)/);
   assert.match(source, /const newsItems = buildHudNewsItems\(serializedPosts\);/);
   const hud = source.match(/<HomeHud\b[\s\S]*?\/>/)?.[0] ?? "";
   assert.match(hud, /worksCount=\{worksCount\}/);
+  assert.match(hud, /latestWorks=\{latestWorks\}/);
   assert.match(hud, /newsItems=\{newsItems\}/);
   assert.match(hud, /year=\{new Date\(\)\.getFullYear\(\)\}/);
   assert.doesNotMatch(hud, /\b(?:videos|posts)=\s*\{/);
