@@ -329,6 +329,25 @@ test("HomeHud supports custom transparent logo co-brand and external https CTA",
   assert.match(markup, /data-hud-event-cta="external"/);
   assert.match(markup, /href="https:\/\/www\.bilibili\.com\/video\/BV1test"/);
   assert.match(markup, /target="_blank" rel="noopener noreferrer"/);
+
+  const remotePngMarkup = await renderHud({
+    event: {
+      id: "ep03",
+      railLabel: "EVENT // 03",
+      accent: "#bef264",
+      accentForeground: "#0c1404",
+      coBrand: {
+        type: "image",
+        src: "https://cdn.example.com/events/logo.png",
+        alt: "Remote Logo",
+        width: 240,
+        height: 80,
+      },
+      cta: { label: "WATCH", href: "/works/work-newest" },
+    },
+  });
+  assert.match(remotePngMarkup, /src="https:\/\/cdn\.example\.com\/events\/logo\.png"/);
+  assert.doesNotMatch(remotePngMarkup, /\/_next\/image\?url=https%3A%2F%2Fcdn\.example\.com/);
 });
 
 test("HomeHud omits invalid event co-brand and unsafe CTA hrefs cleanly", async () => {

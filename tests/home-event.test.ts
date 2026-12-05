@@ -19,6 +19,8 @@ test("resolveHomeEventHref allows internal / paths and https URLs only", () => {
     external: true,
   });
   assert.equal(resolveHomeEventHref("//evil.example/path"), null);
+  assert.equal(resolveHomeEventHref("/\\evil.example/path"), null);
+  assert.equal(resolveHomeEventHref("/\\/evil.example"), null);
   assert.equal(resolveHomeEventHref("javascript:alert(1)"), null);
   assert.equal(resolveHomeEventHref("http://insecure.example"), null);
   assert.equal(resolveHomeEventHref("   "), null);
@@ -69,4 +71,12 @@ test("resolveActiveHomeEvent normalizes valid config and sanitizes invalid color
     coBrand: { type: "image", src: " ", alt: "x", width: 0, height: 50 },
   });
   assert.equal(badImg?.coBrand, null);
+
+  const badMedia = resolveActiveHomeEvent({
+    ...valid,
+    heroVideoUrl: "javascript:alert(1)",
+    heroPosterUrl: "http://insecure.example/poster.webp",
+  });
+  assert.equal(badMedia?.heroVideoUrl, null);
+  assert.equal(badMedia?.heroPosterUrl, null);
 });

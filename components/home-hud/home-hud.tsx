@@ -440,7 +440,10 @@ export function HomeHud({
                       alt={activeEvent.coBrand.alt}
                       width={activeEvent.coBrand.width}
                       height={activeEvent.coBrand.height}
-                      unoptimized={activeEvent.coBrand.src.endsWith(".svg")}
+                      unoptimized={
+                        activeEvent.coBrand.src.startsWith("https://") ||
+                        /\.svg(?:[?#]|$)/i.test(activeEvent.coBrand.src)
+                      }
                       className="h-7 w-auto max-w-[38vw] object-contain drop-shadow-[0_2px_12px_rgba(0,0,0,0.55)] sm:h-9 lg:h-11 xl:h-14 2xl:h-16 md:max-w-[240px] min-[2000px]:h-[4.5rem] min-[2000px]:max-w-[300px]"
                     />
                   ) : (

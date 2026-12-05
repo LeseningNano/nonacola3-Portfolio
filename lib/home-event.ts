@@ -65,13 +65,21 @@ function sanitizeOptionalString(value: string | null | undefined): string | null
   return trimmed.length > 0 ? trimmed : null;
 }
 
+const INTERNAL_BASE_ORIGIN = "https://nonacola3.local";
+
 export function resolveHomeEventHref(href: string): { href: string; external: boolean } | null {
   const trimmed = href.trim();
   if (!trimmed) return null;
 
   if (trimmed.startsWith("/")) {
-    if (trimmed.startsWith("//")) return null;
-    return { href: trimmed, external: false };
+    if (trimmed.startsWith("//") || trimmed.includes("\\")) return null;
+    try {
+      const parsed = new URL(trimmed, INTERNAL_BASE_ORIGIN);
+      if (parsed.origin !== INTERNAL_BASE_ORIGIN) return null;
+      return { href: `${parsed.pathname}${parsed.search}${parsed.hash}`, external: false };
+    } catch {
+      return null;
+    }
   }
 
   try {
@@ -131,7 +139,7 @@ export function resolveActiveHomeEvent(
     coBrand: resolveCoBrand(event.coBrand),
     cta: ctaLabel && ctaLink ? { label: ctaLabel, href: ctaLink.href, external: ctaLink.external } : null,
     featuredWorkId: sanitizeOptionalString(event.featuredWorkId),
-    heroVideoUrl: sanitizeOptionalString(event.heroVideoUrl),
-    heroPosterUrl: sanitizeOptionalString(event.heroPosterUrl),
+    heroVideoUrl: event.heroVideoUrl ? resolveHomeEventHref(event.heroVideoUrl)?.href ?? null : null,
+    heroPosterUrl: event.heroPosterUrl ? resolveHomeEventHref(event.heroPosterUrl)?.href ?? null : null,
   };
 }
