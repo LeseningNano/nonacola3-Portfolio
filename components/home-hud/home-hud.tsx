@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight, ArrowUpRight, Play } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Play } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type FocusEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { ServerNotice } from "@/components/server-notice";
 import { ShowreelModal } from "@/components/showreel-modal";
@@ -215,11 +215,14 @@ export function HomeHud({
   const [showShowreel, setShowShowreel] = useState(false);
   const [hoveredZone, setHoveredZone] = useState<"left" | "right" | null>(null);
   const [focusedZone, setFocusedZone] = useState<"left" | "right" | null>(null);
+  const [mobilePanelRevealed, setMobilePanelRevealed] = useState(false);
+  const rightZoneRef = useRef<HTMLDivElement>(null);
   const videoUrl = heroVideoUrl?.trim();
   const posterUrl = heroPosterUrl?.trim() || DEFAULT_HERO_POSTER_URL;
   const showreelUrl = showreel.showreelUrl.trim();
   const hasShowreel = showreelUrl.length > 0;
-  const isBackgroundDimmed = infoOpen || hoveredZone !== null || focusedZone !== null;
+  const isMobilePanelVisible = mobilePanelRevealed || focusedZone === "right" || infoOpen;
+  const isBackgroundDimmed = infoOpen || hoveredZone !== null || focusedZone !== null || mobilePanelRevealed;
 
   function createZoneHandlers(zone: "left" | "right") {
     return {
@@ -242,6 +245,48 @@ export function HomeHud({
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("portfolio-intro-done"));
+  }, []);
+
+  useEffect(() => {
+    const target = rightZoneRef.current;
+    if (!target) return;
+
+    const desktopQuery = window.matchMedia("(min-width: 768px)");
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    if (typeof IntersectionObserver === "undefined") {
+      const frame = requestAnimationFrame(() => {
+        setMobilePanelRevealed(!desktopQuery.matches);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (desktopQuery.matches) {
+          setMobilePanelRevealed(false);
+          return;
+        }
+        const entry = entries[0];
+        if (!entry) return;
+        setMobilePanelRevealed(entry.isIntersecting);
+      },
+      { threshold: motionQuery.matches ? 0.01 : 0.08 },
+    );
+
+    observer.observe(target);
+
+    function handleViewportChange() {
+      if (desktopQuery.matches) {
+        setMobilePanelRevealed(false);
+      }
+    }
+
+    desktopQuery.addEventListener("change", handleViewportChange);
+    return () => {
+      observer.disconnect();
+      desktopQuery.removeEventListener("change", handleViewportChange);
+    };
   }, []);
 
   return (
@@ -281,11 +326,11 @@ export function HomeHud({
 
         <ServerNotice notice={siteNotice} />
 
-        <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-3.5 px-4 pt-[calc(env(safe-area-inset-top)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pt-16 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
+        <div className="relative z-10 flex flex-col px-4 md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pt-16 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
           <div
             data-hud-zone="left"
             {...createZoneHandlers("left")}
-            className="flex w-full min-w-0 flex-col gap-3 md:w-fit md:gap-4 2xl:gap-5 min-[2000px]:gap-6"
+            className="flex min-h-[100dvh] w-full min-w-0 flex-col justify-end gap-3 pt-[calc(env(safe-area-inset-top)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)] md:min-h-0 md:w-fit md:justify-start md:gap-4 md:pt-0 md:pb-0 2xl:gap-5 min-[2000px]:gap-6"
           >
             <h1
               className="whitespace-nowrap text-[clamp(2.4rem,11vw,3.5rem)] leading-[0.95] font-normal tracking-[-0.03em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] sm:text-6xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]"
@@ -316,12 +361,26 @@ export function HomeHud({
                 </button>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => rightZoneRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className={`mt-1 flex min-h-11 w-full items-center justify-center gap-2 text-[10px] tracking-[0.22em] text-white/60 transition-colors active:text-white md:hidden ${focusRing}`}
+              style={monoFont}
+            >
+              <span>LATEST · NEWS · INFO</span>
+              <ChevronDown aria-hidden="true" className="size-3.5 animate-bounce motion-reduce:animate-none" />
+            </button>
           </div>
 
           <div
+            ref={rightZoneRef}
             data-hud-zone="right"
+            data-mobile-revealed={isMobilePanelVisible ? "true" : "false"}
             {...createZoneHandlers("right")}
-            className="flex w-full min-w-0 flex-col gap-2 md:w-[330px] md:gap-2.5 lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5"
+            className={`flex w-full min-w-0 scroll-mt-4 flex-col gap-2.5 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] transition-[opacity,translate] duration-500 ease-(--ease-menu) motion-reduce:transition-none md:w-[330px] md:translate-y-0 md:pt-0 md:pb-0 md:opacity-100 lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5 ${
+              isMobilePanelVisible ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
+            }`}
           >
             <LatestWorks items={latestWorks} />
             <NewsFeed items={newsItems} />

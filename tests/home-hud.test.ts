@@ -133,8 +133,9 @@ test("HomeHud prerenders the viewport, poster, left title+actions cluster, and r
   assert.match(markup, /min-h-\[100dvh\][^\"]*md:h-screen md:overflow-hidden/);
   assert.match(markup, /env\(safe-area-inset-top\)/);
   assert.match(markup, /<h1[^>]*whitespace-nowrap[^>]*clamp\([^)]*\)[^>]*>nonacola3<\/h1>/);
-  assert.match(markup, /data-hud-zone="left"[^>]*md:w-fit/);
-  assert.match(markup, /data-hud-zone="right"/);
+  assert.match(markup, /data-hud-zone="left"[^>]*min-h-\[100dvh\][^\"]*md:min-h-0 md:w-fit/);
+  assert.match(markup, />LATEST · NEWS · INFO</);
+  assert.match(markup, /data-hud-zone="right"[^>]*data-mobile-revealed="false"[^>]*md:translate-y-0[^>]*md:opacity-100[^>]*translate-y-8 opacity-0/);
   assert.match(markup, /data-hud-dim-scrim="true"[^>]*opacity-0/);
   assert.doesNotMatch(markup, /brightness\(0\.45\)/);
   assert.match(markup, /hero-poster\.webp/);
