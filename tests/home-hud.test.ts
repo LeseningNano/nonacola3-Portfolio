@@ -131,7 +131,8 @@ async function renderHud(overrides: Partial<HomeHudProps> = {}) {
 test("HomeHud prerenders the viewport, poster, left title+actions cluster, and right latest works above news", async () => {
   const markup = await renderHud();
   assert.match(markup, /min-h-\[100dvh\][^\"]*md:h-screen md:overflow-hidden/);
-  assert.match(markup, /<h1[^>]*whitespace-nowrap[^>]*>nonacola3<\/h1>/);
+  assert.match(markup, /env\(safe-area-inset-top\)/);
+  assert.match(markup, /<h1[^>]*whitespace-nowrap[^>]*clamp\([^)]*\)[^>]*>nonacola3<\/h1>/);
   assert.match(markup, /data-hud-zone="left"[^>]*md:w-fit/);
   assert.match(markup, /data-hud-zone="right"/);
   assert.match(markup, /data-hud-dim-scrim="true"[^>]*opacity-0/);
@@ -239,6 +240,7 @@ test("ShowreelModal exposes dialog semantics, close label, focus trap, and backg
   assert.match(markup, /aria-modal="true"/);
   assert.match(markup, /aria-label="Showreel"/);
   assert.match(markup, /<button[^>]*type="button"[^>]*aria-label="Close showreel"/);
+  assert.match(markup, /max-h-\[calc\(100dvh-6rem\)\]/);
 
   const modalSource = readFileSync("components/showreel-modal.tsx", "utf8");
   assert.match(modalSource, /closeButtonRef\.current\?\.focus\(\)/);

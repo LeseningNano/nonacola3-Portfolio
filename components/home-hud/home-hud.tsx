@@ -81,7 +81,7 @@ function LatestWorks({ items }: { items: HudWorkEntry[] }) {
   return (
     <section
       aria-labelledby="hud-latest-works-title"
-      className="border border-white/15 bg-[#0a0a0d]/72 px-3.5 py-3 backdrop-blur-md 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
+      className="border border-white/15 bg-[#0a0a0d]/72 px-3 py-2.5 backdrop-blur-md md:px-3.5 md:py-3 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
     >
       <div className="flex items-center justify-between gap-3" style={monoFont}>
         <h2
@@ -92,7 +92,7 @@ function LatestWorks({ items }: { items: HudWorkEntry[] }) {
         </h2>
         <Link
           href="/works"
-          className={`inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white md:min-h-7 md:min-w-0 2xl:text-xs ${focusRing}`}
+          className={`-my-2.5 inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white active:text-white md:my-0 md:min-h-7 md:min-w-0 2xl:text-xs ${focusRing}`}
         >
           ALL <span className="ml-1" aria-hidden="true">↗</span>
         </Link>
@@ -100,12 +100,12 @@ function LatestWorks({ items }: { items: HudWorkEntry[] }) {
       {items.length === 0 ? (
         <p className="py-2 text-xs text-neutral-500 2xl:text-sm">暂无作品。</p>
       ) : (
-        <div className="mt-1.5 grid grid-cols-2 gap-2.5 2xl:mt-2 2xl:gap-3 min-[2000px]:gap-4">
+        <div className="mt-2 grid grid-cols-2 gap-2.5 md:mt-1.5 2xl:mt-2 2xl:gap-3 min-[2000px]:gap-4">
           {items.slice(0, HOME_HUD_WORKS_LIMIT).map((work) => (
             <IntentPrefetchLink
               key={work.id}
               href={work.href}
-              className={`group block min-w-0 ${focusRing}`}
+              className={`group block min-w-0 active:opacity-80 ${focusRing}`}
             >
               <div
                 data-vt-id={work.id}
@@ -153,7 +153,7 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
   return (
     <section
       aria-labelledby="hud-news-title"
-      className="border border-white/15 bg-[#0a0a0d]/72 px-3.5 py-3 backdrop-blur-md 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
+      className="border border-white/15 bg-[#0a0a0d]/72 px-3 py-2.5 backdrop-blur-md md:px-3.5 md:py-3 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
     >
       <div className="flex items-center justify-between gap-3" style={monoFont}>
         <h2
@@ -164,7 +164,7 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
         </h2>
         <Link
           href="/news"
-          className={`inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white md:min-h-7 md:min-w-0 2xl:text-xs ${focusRing}`}
+          className={`-my-2.5 inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white active:text-white md:my-0 md:min-h-7 md:min-w-0 2xl:text-xs ${focusRing}`}
         >
           ALL <span className="ml-1" aria-hidden="true">↗</span>
         </Link>
@@ -172,9 +172,10 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
       {items.length === 0 ? (
         <p className="py-2 text-xs text-neutral-500 2xl:text-sm">暂无动态。</p>
       ) : (
-        <ul>
+        <ul className="mt-1.5 md:mt-0">
           {items.slice(0, HOME_HUD_NEWS_LIMIT).map((item) => {
-            const rowClass = "flex min-h-11 items-center gap-3 text-sm text-neutral-300 md:min-h-8 2xl:min-h-9 2xl:text-[15px] min-[2000px]:min-h-10 min-[2000px]:text-base";
+            const linkRowClass = "flex min-h-11 items-center gap-2.5 text-[13px] text-neutral-300 md:min-h-8 md:gap-3 md:text-sm 2xl:min-h-9 2xl:text-[15px] min-[2000px]:min-h-10 min-[2000px]:text-base";
+            const staticRowClass = "flex min-h-9 items-center gap-2.5 text-[13px] text-neutral-300 md:min-h-8 md:gap-3 md:text-sm 2xl:min-h-9 2xl:text-[15px] min-[2000px]:min-h-10 min-[2000px]:text-base";
             const content = (
               <>
                 <span className="shrink-0 translate-y-[0.09em] text-xs text-neutral-400 2xl:text-[13px] min-[2000px]:text-sm" style={pixelFont}>{item.date}</span>
@@ -184,12 +185,12 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
             return (
               <li key={item.id} className="border-t border-white/8">
                 {item.href ? (
-                  <IntentPrefetchLink href={item.href} className={`group ${rowClass} hover:text-white ${focusRing}`}>
+                  <IntentPrefetchLink href={item.href} className={`group ${linkRowClass} hover:text-white active:text-white ${focusRing}`}>
                     {content}
                     <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-neutral-400 transition-transform motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none 2xl:size-4" />
                   </IntentPrefetchLink>
                 ) : (
-                  <div className={rowClass}>{content}</div>
+                  <div className={staticRowClass}>{content}</div>
                 )}
               </li>
             );
@@ -252,15 +253,15 @@ export function HomeHud({
             style={{ backgroundImage: `url(${JSON.stringify(posterUrl)})` }}
           />
           {videoUrl && <BackdropVideo key={videoUrl} src={videoUrl} />}
-          <div className="absolute inset-0 bg-black/42 backdrop-blur-[2px]" />
+          <div className="absolute inset-0 bg-black/45 md:bg-black/42 md:backdrop-blur-[2px]" />
           <div
             className="absolute inset-0 opacity-25"
             style={{ backgroundImage: "radial-gradient(circle, black 0.5px, transparent 0.5px)", backgroundSize: "3px 3px" }}
           />
-          <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/5 to-black/30 md:bg-linear-to-tr" />
+          <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/15 to-black/35 md:bg-linear-to-tr md:from-black/65 md:via-black/5 md:to-black/30" />
           <div
             data-hud-dim-scrim
-            className={`absolute inset-0 bg-black/32 backdrop-blur-[2px] transition-opacity duration-500 ease-out motion-reduce:transition-none ${
+            className={`absolute inset-0 bg-black/35 transition-opacity duration-500 ease-out motion-reduce:transition-none md:bg-black/32 md:backdrop-blur-[2px] ${
               isBackgroundDimmed ? "opacity-100" : "opacity-0"
             }`}
           />
@@ -273,28 +274,28 @@ export function HomeHud({
           <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit 2xl:right-6 2xl:bottom-6 2xl:size-5 min-[2000px]:size-6" />
         </div>
 
-        <div className="pointer-events-none absolute inset-x-5 top-6 z-10 flex items-center justify-between gap-4 text-[10px] tracking-[0.18em] text-white/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:inset-x-12 md:text-[11px] 2xl:inset-x-16 2xl:top-8 2xl:text-xs min-[2000px]:inset-x-20 min-[2000px]:top-9 min-[2000px]:text-[13px]" style={monoFont}>
-          <span className="inline-flex items-center gap-2.5"><span aria-hidden="true" className="size-1.5 bg-white 2xl:size-2" />{videoUrl ? "LIVE REEL" : "PORTFOLIO"}</span>
+        <div className="pointer-events-none absolute inset-x-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 flex items-center justify-between gap-3 text-[10px] tracking-[0.16em] text-white/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:inset-x-12 md:top-6 md:gap-4 md:text-[11px] md:tracking-[0.18em] 2xl:inset-x-16 2xl:top-8 2xl:text-xs min-[2000px]:inset-x-20 min-[2000px]:top-9 min-[2000px]:text-[13px]" style={monoFont}>
+          <span className="inline-flex items-center gap-2 md:gap-2.5"><span aria-hidden="true" className="size-1.5 bg-white 2xl:size-2" />{videoUrl ? "LIVE REEL" : "PORTFOLIO"}</span>
           <span>NONACOLA3.COM · {year}</span>
         </div>
 
         <ServerNotice notice={siteNotice} />
 
-        <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-6 px-5 pt-16 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
+        <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-3.5 px-4 pt-[calc(env(safe-area-inset-top)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pt-16 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
           <div
             data-hud-zone="left"
             {...createZoneHandlers("left")}
-            className="flex w-full min-w-0 flex-col gap-4 md:w-fit 2xl:gap-5 min-[2000px]:gap-6"
+            className="flex w-full min-w-0 flex-col gap-3 md:w-fit md:gap-4 2xl:gap-5 min-[2000px]:gap-6"
           >
             <h1
-              className="whitespace-nowrap text-5xl leading-[0.95] font-normal tracking-[-0.03em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] sm:text-6xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]"
+              className="whitespace-nowrap text-[clamp(2.4rem,11vw,3.5rem)] leading-[0.95] font-normal tracking-[-0.03em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] sm:text-6xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]"
               style={{ fontFamily: "var(--font-montserrat)" }}
             >
               {siteConfig.name}
             </h1>
 
             <div className="grid w-full grid-cols-[1.35fr_1fr] gap-2 2xl:gap-2.5 min-[2000px]:gap-3" style={pixelFont}>
-              <Link href="/works" className={`group flex min-h-12 min-w-0 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
+              <Link href="/works" className={`group flex min-h-12 min-w-0 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white active:bg-white/85 motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
                 <span className="leading-none translate-y-[0.09em]">WORKS</span>
                 <span className="flex items-center gap-2 text-xs 2xl:text-[13px] min-[2000px]:text-sm" style={monoFont}>
                   <span>{formatWorksCount(worksCount)}</span>
@@ -308,7 +309,7 @@ export function HomeHud({
                     setInfoOpen(false);
                     setShowShowreel(true);
                   }}
-                  className={`flex min-h-12 min-w-0 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing}`}
+                  className={`flex min-h-12 min-w-0 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 active:border-white/75 active:bg-white/10 motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing}`}
                 >
                   <span className="leading-none translate-y-[0.09em]">REEL</span>
                   <Play aria-hidden="true" className="size-3.5 2xl:size-4 min-[2000px]:size-4.5" />
@@ -320,7 +321,7 @@ export function HomeHud({
           <div
             data-hud-zone="right"
             {...createZoneHandlers("right")}
-            className="flex w-full min-w-0 flex-col gap-2.5 md:w-[330px] lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5"
+            className="flex w-full min-w-0 flex-col gap-2 md:w-[330px] md:gap-2.5 lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5"
           >
             <LatestWorks items={latestWorks} />
             <NewsFeed items={newsItems} />

@@ -112,13 +112,13 @@ export function ShowreelModal({ onClose, initialShowreel }: ShowreelModalProps) 
           type="button"
           aria-label="Close showreel"
           onClick={handleClose}
-          className="absolute -top-12 right-0 text-neutral-400 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="absolute -top-11 right-0 flex size-11 items-center justify-end text-neutral-400 hover:text-white active:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <X aria-hidden="true" className="w-8 h-8" />
+          <X aria-hidden="true" className="w-7 h-7 md:w-8 md:h-8" />
         </button>
 
         {/* Video */}
-        <div className="aspect-video w-full overflow-hidden bg-black">
+        <div className="aspect-video max-h-[calc(100dvh-6rem)] w-full overflow-hidden bg-black">
           {loading ? (
             <div className="w-full h-full flex items-center justify-center bg-neutral-900">
               <div className="w-8 h-8 border-2 border-neutral-600 border-t-white rounded-full animate-spin" />

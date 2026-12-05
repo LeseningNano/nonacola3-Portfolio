@@ -72,7 +72,7 @@ export function HudInfoDrawer({
         aria-expanded={open}
         aria-controls="hud-info-panel"
         onClick={() => onOpenChange(!open)}
-        className="flex min-h-11 w-full items-center gap-2.5 border border-white/15 bg-[#0a0a0d]/72 px-3.5 text-left text-white backdrop-blur-md transition-colors hover:border-white/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none 2xl:min-h-[52px] 2xl:gap-3 2xl:px-4 min-[2000px]:min-h-14 min-[2000px]:px-5"
+        className="flex min-h-11 w-full items-center gap-2.5 border border-white/15 bg-[#0a0a0d]/72 px-3 text-left text-white backdrop-blur-md transition-colors hover:border-white/70 active:border-white/70 active:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none md:px-3.5 2xl:min-h-[52px] 2xl:gap-3 2xl:px-4 min-[2000px]:min-h-14 min-[2000px]:px-5"
         style={{ fontFamily: "var(--font-jetbrains-mono)" }}
       >
         <Image src="/avatar.webp" alt="" width={28} height={28} className="size-6 object-cover 2xl:size-7" />
@@ -95,7 +95,7 @@ export function HudInfoDrawer({
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="mb-2 grid gap-3 border border-white/15 bg-[#0a0a0d]/72 p-3.5 backdrop-blur-md 2xl:mb-3 2xl:gap-3.5 2xl:p-4 min-[2000px]:gap-4 min-[2000px]:p-5">
+          <div className="mb-2 grid gap-2.5 border border-white/15 bg-[#0a0a0d]/72 p-3 backdrop-blur-md md:gap-3 md:p-3.5 2xl:mb-3 2xl:gap-3.5 2xl:p-4 min-[2000px]:gap-4 min-[2000px]:p-5">
             <div className="flex items-center gap-3 2xl:gap-3.5">
               <Image src="/avatar.webp" alt="" width={56} height={56} className="size-12 border border-white/20 object-cover 2xl:size-14" />
               <div>
@@ -118,7 +118,7 @@ export function HudInfoDrawer({
 
             <div className="grid grid-cols-4 gap-1.5 2xl:gap-2">
               {socialLinks.map(({ name, url }) => (
-                <a key={name} href={url} target="_blank" rel="noopener noreferrer" className="grid min-h-11 place-items-center border border-white/15 px-1 text-center text-[11px] text-neutral-300 transition-colors hover:border-white/70 hover:text-white focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none 2xl:text-xs min-[2000px]:min-h-12 min-[2000px]:text-[13px]">
+                <a key={name} href={url} target="_blank" rel="noopener noreferrer" className="grid min-h-11 place-items-center whitespace-nowrap border border-white/15 px-1 text-center text-[11px] text-neutral-300 transition-colors hover:border-white/70 hover:text-white active:border-white/70 active:text-white focus-visible:outline-2 focus-visible:outline-white motion-reduce:transition-none 2xl:text-xs min-[2000px]:min-h-12 min-[2000px]:text-[13px]">
                   {name}
                 </a>
               ))}
