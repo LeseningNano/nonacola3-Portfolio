@@ -32,7 +32,7 @@ export default async function HomePreview() {
     body: post.title === null ? post.body : "",
     tag: post.tag,
     published: post.published,
-    createdAt: post.createdAt.toISOString(),
+    createdAt: new Date(post.createdAt).toISOString(),
   }));
   const newsItems = buildHudNewsItems(serializedPosts);
 

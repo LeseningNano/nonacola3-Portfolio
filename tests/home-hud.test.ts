@@ -186,6 +186,8 @@ test("/v2 is a static noindex preview and passes only a count and formatted news
   assert.match(source, /export const revalidate = 300;/);
   assert.match(source, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
   assert.match(source, /const worksCount = videos\.length;/);
+  assert.match(source, /createdAt:\s*new Date\(post\.createdAt\)\.toISOString\(\)/);
+  assert.doesNotMatch(source, /post\.createdAt\.toISOString\(\)/);
   assert.match(source, /const newsItems = buildHudNewsItems\(serializedPosts\);/);
   const hud = source.match(/<HomeHud\b[\s\S]*?\/>/)?.[0] ?? "";
   assert.match(hud, /worksCount=\{worksCount\}/);
