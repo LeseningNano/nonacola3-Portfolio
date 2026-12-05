@@ -75,6 +75,7 @@ async function renderHud(overrides: Partial<HomeHudProps> = {}) {
     newsItems: buildHudNewsItems(posts, 3),
     showreel: { showreelUrl: "/reel.mp4", videoType: "upload" },
     siteNotice: null,
+    year: 2026,
     ...overrides,
   }));
 }
@@ -85,6 +86,7 @@ test("HomeHud prerenders the viewport, poster, title, and primary actions", asyn
   assert.match(markup, /<h1[^>]*>nonacola3<\/h1>/);
   assert.match(markup, /hero-poster\.webp/);
   assert.match(markup, />LIVE REEL</);
+  assert.match(markup, />NONACOLA3\.COM · 2026</);
   assert.doesNotMatch(markup, /<video\b/);
   assert.match(markup, /<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS<(?:(?!<\/a>).)*>07</);
   assert.match(markup, /<button[^>]*>(?:(?!<\/button>).)*>REEL</);
@@ -107,7 +109,7 @@ test("HomeHud spans the Works action and shows the news empty state without a re
 test("HomeHud renders two news entries with article and archive links", async () => {
   const markup = await renderHud();
   assert.match(markup, />NEWS FEED</);
-  assert.match(markup, /href="\/news"[^>]*>ALL/);
+  assert.match(markup, /<a[^>]*min-h-11 min-w-11[^>]*href="\/news"[^>]*>ALL/);
   assert.match(markup, /href="\/news\/article"/);
   assert.match(markup, />12\.05</);
   assert.match(markup, />Release notes</);
@@ -119,7 +121,7 @@ test("HomeHud prerenders the closed Info disclosure and all contact links", asyn
   const markup = await renderHud();
   assert.match(markup, /<button[^>]*aria-expanded="false"[^>]*aria-controls="hud-info-panel"/);
   assert.match(markup, /id="hud-info-panel"[^>]*aria-hidden="true"[^>]*\binert=""/);
-  assert.match(markup, /md:motion-safe:transition-\[opacity,translate\]/);
+  assert.doesNotMatch(markup, /id="hud-info-panel"[^>]*md:absolute/);
   assert.match(markup, /a\.k\.a\. ナノナ/);
   assert.match(markup, /自我迭代中/);
   assert.ok(markup.includes(`href="mailto:${siteConfig.email}"`));
@@ -130,17 +132,50 @@ test("HomeHud prerenders the closed Info disclosure and all contact links", asyn
   }
 });
 
-test("Info handles Escape, outside pointerdown, and unavailable or rejected clipboard writes", () => {
+test("HudInfoDrawer renders expanded in-flow without overlaying desktop actions", async () => {
+  const { HudInfoDrawer } = await import("../components/home-hud/hud-info-drawer");
+  const openMarkup = renderToStaticMarkup(createElement(HudInfoDrawer, { open: true, onOpenChange: () => {} }));
+  assert.match(openMarkup, /aria-expanded="true"/);
+  assert.match(openMarkup, /id="hud-info-panel"[^>]*aria-hidden="false"/);
+  assert.doesNotMatch(openMarkup, /\binert=/);
+  assert.match(openMarkup, /grid-rows-\[1fr\] opacity-100/);
+  assert.doesNotMatch(openMarkup, /md:absolute/);
+});
+
+test("Info handles Escape, click-safe outside dismissal, and unavailable or rejected clipboard writes", () => {
   const path = "components/home-hud/hud-info-drawer.tsx";
   assert.ok(existsSync(path), "HudInfoDrawer component is missing");
   const source = readFileSync(path, "utf8");
   assert.match(source, /event\.key\s*!==\s*"Escape"/);
   assert.match(source, /triggerRef\.current\?\.focus\(\)/);
   assert.match(source, /document\.addEventListener\("pointerdown"/);
+  assert.match(source, /document\.addEventListener\("click"/);
   assert.match(source, /\.contains\(event\.target\)/);
   assert.match(source, /if \(!navigator\.clipboard\) return;/);
   assert.match(source, /try\s*\{[^}]*await navigator\.clipboard\.writeText\(siteConfig\.email\);\s*\}\s*catch/);
   assert.match(source, /clearTimeout\(/);
+});
+
+test("ShowreelModal exposes dialog semantics, close label, focus trap, and background inertness", async () => {
+  const { ShowreelModal } = await import("../components/showreel-modal");
+  const markup = renderToStaticMarkup(
+    createElement(ShowreelModal, {
+      onClose: () => {},
+      initialShowreel: { showreelUrl: "/reel.mp4", videoType: "upload" },
+    }),
+  );
+  assert.match(markup, /role="dialog"/);
+  assert.match(markup, /aria-modal="true"/);
+  assert.match(markup, /aria-label="Showreel"/);
+  assert.match(markup, /<button[^>]*type="button"[^>]*aria-label="Close showreel"/);
+
+  const modalSource = readFileSync("components/showreel-modal.tsx", "utf8");
+  assert.match(modalSource, /closeButtonRef\.current\?\.focus\(\)/);
+  assert.match(modalSource, /previousFocus\.focus\(\)/);
+  assert.match(modalSource, /e\.key !== "Tab"/);
+
+  const hudSource = readFileSync("components/home-hud/home-hud.tsx", "utf8");
+  assert.match(hudSource, /inert=\{showShowreel\}/);
 });
 
 test("/v2 is a static noindex preview and passes only a count and formatted news to HomeHud", () => {
@@ -155,5 +190,6 @@ test("/v2 is a static noindex preview and passes only a count and formatted news
   const hud = source.match(/<HomeHud\b[\s\S]*?\/>/)?.[0] ?? "";
   assert.match(hud, /worksCount=\{worksCount\}/);
   assert.match(hud, /newsItems=\{newsItems\}/);
+  assert.match(hud, /year=\{new Date\(\)\.getFullYear\(\)\}/);
   assert.doesNotMatch(hud, /\b(?:videos|posts)=\s*\{/);
 });

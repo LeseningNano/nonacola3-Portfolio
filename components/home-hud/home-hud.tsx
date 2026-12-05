@@ -19,6 +19,7 @@ export interface HomeHudProps {
   newsItems: HudNewsEntry[];
   showreel: { showreelUrl: string; videoType: "url" | "upload" };
   siteNotice: SiteNoticeValue | null;
+  year?: number;
 }
 
 type NetworkConnection = EventTarget & { saveData?: boolean; effectiveType?: string };
@@ -74,7 +75,7 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
     <section aria-labelledby="hud-news-title" className="border border-white/15 bg-[#0a0a0d]/72 px-3.5 py-3 backdrop-blur-md">
       <div className="flex items-center justify-between gap-3" style={monoFont}>
         <h2 id="hud-news-title" className="text-[10px] tracking-[0.22em] text-white/45">NEWS FEED</h2>
-        <Link href="/news" className={`inline-flex min-h-11 items-center text-[11px] tracking-wider text-white/65 hover:text-white md:min-h-7 ${focusRing}`}>
+        <Link href="/news" className={`inline-flex min-h-11 min-w-11 items-center justify-end text-[11px] tracking-wider text-white/65 hover:text-white md:min-h-7 md:min-w-0 ${focusRing}`}>
           ALL <span className="ml-1" aria-hidden="true">↗</span>
         </Link>
       </div>
@@ -109,7 +110,7 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
   );
 }
 
-export function HomeHud({ heroVideoUrl, heroPosterUrl, worksCount, newsItems, showreel, siteNotice }: HomeHudProps) {
+export function HomeHud({ heroVideoUrl, heroPosterUrl, worksCount, newsItems, showreel, siteNotice, year = 2026 }: HomeHudProps) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [showShowreel, setShowShowreel] = useState(false);
   const videoUrl = heroVideoUrl?.trim();
@@ -123,64 +124,66 @@ export function HomeHud({ heroVideoUrl, heroPosterUrl, worksCount, newsItems, sh
 
   return (
     <main className="relative min-h-[100dvh] w-full bg-[#080809] text-white md:h-screen md:overflow-hidden">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080809] md:absolute">
-        <div
-          className="absolute inset-0 scale-105 bg-cover bg-center"
-          style={{ backgroundImage: `url(${JSON.stringify(posterUrl)})`, filter: "blur(3px) brightness(0.45)" }}
-        />
-        {videoUrl && <BackdropVideo key={videoUrl} src={videoUrl} />}
-        <div
-          className="absolute inset-0 opacity-30"
-          style={{ backgroundImage: "radial-gradient(circle, black 0.5px, transparent 0.5px)", backgroundSize: "3px 3px" }}
-        />
-        <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/10 to-black/35 md:bg-linear-to-tr" />
-      </div>
+      <div className="relative min-h-[100dvh] w-full md:h-full md:min-h-0" inert={showShowreel} aria-hidden={showShowreel || undefined}>
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080809] md:absolute">
+          <div
+            className="absolute inset-0 scale-105 bg-cover bg-center"
+            style={{ backgroundImage: `url(${JSON.stringify(posterUrl)})`, filter: "blur(3px) brightness(0.45)" }}
+          />
+          {videoUrl && <BackdropVideo key={videoUrl} src={videoUrl} />}
+          <div
+            className="absolute inset-0 opacity-30"
+            style={{ backgroundImage: "radial-gradient(circle, black 0.5px, transparent 0.5px)", backgroundSize: "3px 3px" }}
+          />
+          <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/10 to-black/35 md:bg-linear-to-tr" />
+        </div>
 
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 hidden border-white/30 md:block">
-        <span className="absolute top-4 left-4 size-4 border-t border-l border-inherit" />
-        <span className="absolute top-4 right-4 size-4 border-t border-r border-inherit" />
-        <span className="absolute bottom-4 left-4 size-4 border-b border-l border-inherit" />
-        <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit" />
-      </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 hidden border-white/30 md:block">
+          <span className="absolute top-4 left-4 size-4 border-t border-l border-inherit" />
+          <span className="absolute top-4 right-4 size-4 border-t border-r border-inherit" />
+          <span className="absolute bottom-4 left-4 size-4 border-b border-l border-inherit" />
+          <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit" />
+        </div>
 
-      <div className="pointer-events-none absolute inset-x-5 top-6 z-10 flex items-center justify-between gap-4 text-[10px] tracking-[0.18em] text-white/45 md:inset-x-12 md:text-[11px]" style={monoFont}>
-        <span className="inline-flex items-center gap-2.5"><span aria-hidden="true" className="size-1.5 bg-white" />{videoUrl ? "LIVE REEL" : "PORTFOLIO"}</span>
-        <span>NONACOLA3.COM</span>
-      </div>
+        <div className="pointer-events-none absolute inset-x-5 top-6 z-10 flex items-center justify-between gap-4 text-[10px] tracking-[0.18em] text-white/45 md:inset-x-12 md:text-[11px]" style={monoFont}>
+          <span className="inline-flex items-center gap-2.5"><span aria-hidden="true" className="size-1.5 bg-white" />{videoUrl ? "LIVE REEL" : "PORTFOLIO"}</span>
+          <span>NONACOLA3.COM · {year}</span>
+        </div>
 
-      <ServerNotice notice={siteNotice} />
+        <ServerNotice notice={siteNotice} />
 
-      <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-8 px-5 pt-16 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-4 md:px-12 md:pb-12">
-        <h1 className="text-5xl leading-[0.98] font-normal tracking-[-0.03em] sm:text-6xl md:text-7xl md:max-lg:text-[clamp(3rem,7vw,4.5rem)] xl:text-8xl" style={{ fontFamily: "var(--font-montserrat)" }}>
-          {siteConfig.name}
-        </h1>
+        <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-8 px-5 pt-16 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-4 md:px-12 md:pb-12">
+          <h1 className="text-5xl leading-[0.98] font-normal tracking-[-0.03em] sm:text-6xl md:text-7xl md:max-lg:text-[clamp(3rem,7vw,4.5rem)] xl:text-8xl" style={{ fontFamily: "var(--font-montserrat)" }}>
+            {siteConfig.name}
+          </h1>
 
-        <div className="flex w-full min-w-0 flex-col gap-2.5 md:w-[360px] lg:w-[380px]">
-          <div className="grid grid-cols-[1.35fr_1fr] gap-2" style={pixelFont}>
-            <Link href="/works" className={`group flex min-h-12 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white motion-reduce:transition-none ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
-              <span className="leading-none translate-y-[0.09em]">WORKS</span>
-              <span className="flex items-center gap-2 text-xs" style={monoFont}>
-                <span>{formatWorksCount(worksCount)}</span>
-                <ArrowUpRight aria-hidden="true" className="size-4 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none" />
-              </span>
-            </Link>
-            {hasShowreel && (
-              <button
-                type="button"
-                onClick={() => {
-                  setInfoOpen(false);
-                  setShowShowreel(true);
-                }}
-                className={`flex min-h-12 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 motion-reduce:transition-none ${focusRing}`}
-              >
-                <span className="leading-none translate-y-[0.09em]">REEL</span>
-                <Play aria-hidden="true" className="size-3.5" />
-              </button>
-            )}
+          <div className="flex w-full min-w-0 flex-col gap-2.5 md:w-[360px] lg:w-[380px]">
+            <div className="grid grid-cols-[1.35fr_1fr] gap-2" style={pixelFont}>
+              <Link href="/works" className={`group flex min-h-12 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white motion-reduce:transition-none ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
+                <span className="leading-none translate-y-[0.09em]">WORKS</span>
+                <span className="flex items-center gap-2 text-xs" style={monoFont}>
+                  <span>{formatWorksCount(worksCount)}</span>
+                  <ArrowUpRight aria-hidden="true" className="size-4 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none" />
+                </span>
+              </Link>
+              {hasShowreel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInfoOpen(false);
+                    setShowShowreel(true);
+                  }}
+                  className={`flex min-h-12 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 motion-reduce:transition-none ${focusRing}`}
+                >
+                  <span className="leading-none translate-y-[0.09em]">REEL</span>
+                  <Play aria-hidden="true" className="size-3.5" />
+                </button>
+              )}
+            </div>
+
+            <NewsFeed items={newsItems} />
+            <HudInfoDrawer open={infoOpen} onOpenChange={setInfoOpen} />
           </div>
-
-          <NewsFeed items={newsItems} />
-          <HudInfoDrawer open={infoOpen} onOpenChange={setInfoOpen} />
         </div>
       </div>
 

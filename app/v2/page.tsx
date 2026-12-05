@@ -44,6 +44,7 @@ export default async function HomePreview() {
       newsItems={newsItems}
       showreel={{ showreelUrl: showreel.showreelUrl, videoType: showreel.videoType }}
       siteNotice={resolveSiteNotice(noticeRecord)}
+      year={new Date().getFullYear()}
     />
   );
 }

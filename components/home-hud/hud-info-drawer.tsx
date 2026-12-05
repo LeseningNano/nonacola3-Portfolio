@@ -19,6 +19,8 @@ export function HudInfoDrawer({
   useEffect(() => {
     if (!open) return;
 
+    let startedOutside = false;
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       onOpenChange(false);
@@ -26,16 +28,23 @@ export function HudInfoDrawer({
     }
 
     function handlePointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && !drawerRef.current?.contains(event.target)) {
+      startedOutside = event.target instanceof Node && !drawerRef.current?.contains(event.target);
+    }
+
+    function handleDocumentClick(event: MouseEvent) {
+      if (startedOutside && event.target instanceof Node && !drawerRef.current?.contains(event.target)) {
         onOpenChange(false);
       }
+      startedOutside = false;
     }
 
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("click", handleDocumentClick);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("click", handleDocumentClick);
     };
   }, [open, onOpenChange]);
 
@@ -81,12 +90,12 @@ export function HudInfoDrawer({
         aria-label="个人信息与联系方式"
         aria-hidden={!open}
         inert={!open}
-        className={`grid transition-[grid-template-rows,opacity] duration-[220ms] ease-(--ease-menu) motion-reduce:transition-none md:absolute md:inset-x-0 md:bottom-[calc(100%+0.5rem)] md:z-10 md:block md:motion-safe:transition-[opacity,translate] ${
-          open ? "grid-rows-[1fr] opacity-100 md:translate-y-0" : "pointer-events-none grid-rows-[0fr] opacity-0 md:translate-y-2"
+        className={`grid transition-[grid-template-rows,opacity] duration-[220ms] ease-(--ease-menu) motion-reduce:transition-none ${
+          open ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0"
         }`}
       >
-        <div className="min-h-0 overflow-hidden md:overflow-visible">
-          <div className="mb-2 grid gap-3 border border-white/15 bg-[#0a0a0d]/72 p-3.5 backdrop-blur-md md:mb-0">
+        <div className="min-h-0 overflow-hidden">
+          <div className="mb-2 grid gap-3 border border-white/15 bg-[#0a0a0d]/72 p-3.5 backdrop-blur-md">
             <div className="flex items-center gap-3">
               <Image src="/avatar.webp" alt="" width={48} height={48} className="size-12 border border-white/20 object-cover" />
               <div>
