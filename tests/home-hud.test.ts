@@ -131,7 +131,11 @@ async function renderHud(overrides: Partial<HomeHudProps> = {}) {
 test("HomeHud prerenders the viewport, poster, left title+actions cluster, and right latest works above news", async () => {
   const markup = await renderHud();
   assert.match(markup, /min-h-\[100dvh\][^\"]*md:h-screen md:overflow-hidden/);
-  assert.match(markup, /<h1[^>]*>nonacola3<\/h1>/);
+  assert.match(markup, /<h1[^>]*whitespace-nowrap[^>]*>nonacola3<\/h1>/);
+  assert.match(markup, /data-hud-zone="left"[^>]*md:w-fit/);
+  assert.match(markup, /data-hud-zone="right"/);
+  assert.match(markup, /data-hud-dim-scrim="true"[^>]*opacity-0/);
+  assert.doesNotMatch(markup, /brightness\(0\.45\)/);
   assert.match(markup, /hero-poster\.webp/);
   assert.match(markup, />LIVE REEL</);
   assert.match(markup, />NONACOLA3\.COM · 2026</);

@@ -3,7 +3,7 @@
 import { ArrowRight, ArrowUpRight, Play } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FocusEvent, type PointerEvent } from "react";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { ServerNotice } from "@/components/server-notice";
 import { ShowreelModal } from "@/components/showreel-modal";
@@ -72,8 +72,7 @@ function BackdropVideo({ src }: { src: string }) {
       preload="metadata"
       onCanPlay={() => setReady(true)}
       onError={() => setReady(false)}
-      className={`absolute inset-0 size-full scale-105 object-cover transition-opacity duration-700 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
-      style={{ filter: "blur(3px) brightness(0.45)" }}
+      className={`absolute inset-0 size-full object-cover transition-opacity duration-700 motion-reduce:transition-none ${ready ? "opacity-100" : "opacity-0"}`}
     />
   );
 }
@@ -213,10 +212,32 @@ export function HomeHud({
 }: HomeHudProps) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [showShowreel, setShowShowreel] = useState(false);
+  const [hoveredZone, setHoveredZone] = useState<"left" | "right" | null>(null);
+  const [focusedZone, setFocusedZone] = useState<"left" | "right" | null>(null);
   const videoUrl = heroVideoUrl?.trim();
   const posterUrl = heroPosterUrl?.trim() || DEFAULT_HERO_POSTER_URL;
   const showreelUrl = showreel.showreelUrl.trim();
   const hasShowreel = showreelUrl.length > 0;
+  const isBackgroundDimmed = infoOpen || hoveredZone !== null || focusedZone !== null;
+
+  function createZoneHandlers(zone: "left" | "right") {
+    return {
+      onPointerEnter: (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType !== "touch") setHoveredZone(zone);
+      },
+      onPointerLeave: (event: PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType !== "touch") {
+          setHoveredZone((current) => (current === zone ? null : current));
+        }
+      },
+      onFocus: () => setFocusedZone(zone),
+      onBlur: (event: FocusEvent<HTMLDivElement>) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setFocusedZone((current) => (current === zone ? null : current));
+        }
+      },
+    };
+  }
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("portfolio-intro-done"));
@@ -227,15 +248,23 @@ export function HomeHud({
       <div className="relative min-h-[100dvh] w-full md:h-full md:min-h-0" inert={showShowreel} aria-hidden={showShowreel || undefined}>
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080809] md:absolute">
           <div
-            className="absolute inset-0 scale-105 bg-cover bg-center"
-            style={{ backgroundImage: `url(${JSON.stringify(posterUrl)})`, filter: "blur(3px) brightness(0.45)" }}
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${JSON.stringify(posterUrl)})` }}
           />
           {videoUrl && <BackdropVideo key={videoUrl} src={videoUrl} />}
           <div
-            className="absolute inset-0 opacity-30"
-            style={{ backgroundImage: "radial-gradient(circle, black 0.5px, transparent 0.5px)", backgroundSize: "3px 3px" }}
-          />
-          <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/10 to-black/35 md:bg-linear-to-tr" />
+            data-hud-dim-scrim
+            className={`absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
+              isBackgroundDimmed ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            <div
+              className="absolute inset-0 opacity-30"
+              style={{ backgroundImage: "radial-gradient(circle, black 0.5px, transparent 0.5px)", backgroundSize: "3px 3px" }}
+            />
+            <div className="absolute inset-0 bg-black/55 backdrop-blur-[3px]" />
+            <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/15 to-black/35 md:bg-linear-to-tr" />
+          </div>
         </div>
 
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 hidden border-white/30 md:block">
@@ -245,7 +274,7 @@ export function HomeHud({
           <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit 2xl:right-6 2xl:bottom-6 2xl:size-5 min-[2000px]:size-6" />
         </div>
 
-        <div className="pointer-events-none absolute inset-x-5 top-6 z-10 flex items-center justify-between gap-4 text-[10px] tracking-[0.18em] text-white/45 md:inset-x-12 md:text-[11px] 2xl:inset-x-16 2xl:top-8 2xl:text-xs min-[2000px]:inset-x-20 min-[2000px]:top-9 min-[2000px]:text-[13px]" style={monoFont}>
+        <div className="pointer-events-none absolute inset-x-5 top-6 z-10 flex items-center justify-between gap-4 text-[10px] tracking-[0.18em] text-white/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:inset-x-12 md:text-[11px] 2xl:inset-x-16 2xl:top-8 2xl:text-xs min-[2000px]:inset-x-20 min-[2000px]:top-9 min-[2000px]:text-[13px]" style={monoFont}>
           <span className="inline-flex items-center gap-2.5"><span aria-hidden="true" className="size-1.5 bg-white 2xl:size-2" />{videoUrl ? "LIVE REEL" : "PORTFOLIO"}</span>
           <span>NONACOLA3.COM · {year}</span>
         </div>
@@ -253,13 +282,20 @@ export function HomeHud({
         <ServerNotice notice={siteNotice} />
 
         <div className="relative z-10 flex min-h-[100dvh] flex-col justify-end gap-6 px-5 pt-16 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
-          <div className="flex w-full min-w-0 flex-col gap-4 md:w-[300px] lg:w-[360px] xl:w-[420px] 2xl:w-[480px] 2xl:gap-5 min-[2000px]:w-[560px] min-[2000px]:gap-6">
-            <h1 className="text-5xl leading-[0.95] font-normal tracking-[-0.03em] sm:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]" style={{ fontFamily: "var(--font-montserrat)" }}>
+          <div
+            data-hud-zone="left"
+            {...createZoneHandlers("left")}
+            className="flex w-full min-w-0 flex-col gap-4 md:w-fit 2xl:gap-5 min-[2000px]:gap-6"
+          >
+            <h1
+              className="whitespace-nowrap text-5xl leading-[0.95] font-normal tracking-[-0.03em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] sm:text-6xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]"
+              style={{ fontFamily: "var(--font-montserrat)" }}
+            >
               {siteConfig.name}
             </h1>
 
-            <div className="grid grid-cols-[1.35fr_1fr] gap-2 2xl:gap-2.5 min-[2000px]:gap-3" style={pixelFont}>
-              <Link href="/works" className={`group flex min-h-12 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
+            <div className="grid w-full grid-cols-[1.35fr_1fr] gap-2 2xl:gap-2.5 min-[2000px]:gap-3" style={pixelFont}>
+              <Link href="/works" className={`group flex min-h-12 min-w-0 items-center justify-between gap-2 border border-white bg-white/95 px-3.5 text-lg text-[#0a0a0a] transition-colors hover:bg-white motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing} ${hasShowreel ? "" : "col-span-2"}`}>
                 <span className="leading-none translate-y-[0.09em]">WORKS</span>
                 <span className="flex items-center gap-2 text-xs 2xl:text-[13px] min-[2000px]:text-sm" style={monoFont}>
                   <span>{formatWorksCount(worksCount)}</span>
@@ -273,7 +309,7 @@ export function HomeHud({
                     setInfoOpen(false);
                     setShowShowreel(true);
                   }}
-                  className={`flex min-h-12 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing}`}
+                  className={`flex min-h-12 min-w-0 items-center justify-between gap-2 border border-white/20 bg-[#0a0a0d]/72 px-3.5 text-lg text-neutral-100 backdrop-blur-md transition-colors hover:border-white/75 motion-reduce:transition-none xl:min-h-[52px] xl:text-xl 2xl:min-h-14 2xl:px-4 2xl:text-[22px] min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-2xl ${focusRing}`}
                 >
                   <span className="leading-none translate-y-[0.09em]">REEL</span>
                   <Play aria-hidden="true" className="size-3.5 2xl:size-4 min-[2000px]:size-4.5" />
@@ -282,7 +318,11 @@ export function HomeHud({
             </div>
           </div>
 
-          <div className="flex w-full min-w-0 flex-col gap-2.5 md:w-[330px] lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5">
+          <div
+            data-hud-zone="right"
+            {...createZoneHandlers("right")}
+            className="flex w-full min-w-0 flex-col gap-2.5 md:w-[330px] lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5"
+          >
             <LatestWorks items={latestWorks} />
             <NewsFeed items={newsItems} />
             <HudInfoDrawer open={infoOpen} onOpenChange={setInfoOpen} />
