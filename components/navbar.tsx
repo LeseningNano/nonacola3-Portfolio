@@ -11,6 +11,7 @@ import {
   getNavbarInnerClass,
   getScrollProgress,
   shouldGateNavbarOnIntro,
+  shouldHideNavbar,
   shouldShowScrollProgress,
   type NavSectionId,
 } from "@/lib/portfolio-navigation";
@@ -277,7 +278,7 @@ export function Navbar() {
     };
   }, []);
 
-  if (isAdminPath(pathname)) return null;
+  if (isAdminPath(pathname) || shouldHideNavbar(pathname)) return null;
 
   // 背景出现（滚动、公告横幅、手机菜单）时，内容同时收进 1920 上限
   const barVisible = noticeOpen || scrolled || mounted;
