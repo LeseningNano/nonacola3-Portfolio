@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { HomeHud } from "@/components/home-hud/home-hud";
 import { getHero, getPublishedPosts, getShowreel, getSiteNotice, getVideos } from "@/lib/data";
 import { resolveHeroMedia } from "@/lib/hero";
+import { ACTIVE_HOME_EVENT } from "@/lib/home-event";
 import { buildHudLatestWorks, buildHudNewsItems, HOME_HUD_NEWS_LIMIT } from "@/lib/home-hud";
 import { resolveShowreel } from "@/lib/showreel";
 import { resolveSiteNotice } from "@/lib/site-notice";
@@ -46,6 +47,7 @@ export default async function HomePreview() {
       newsItems={newsItems}
       showreel={{ showreelUrl: showreel.showreelUrl, videoType: showreel.videoType }}
       siteNotice={resolveSiteNotice(noticeRecord)}
+      event={ACTIVE_HOME_EVENT}
       year={new Date().getFullYear()}
     />
   );

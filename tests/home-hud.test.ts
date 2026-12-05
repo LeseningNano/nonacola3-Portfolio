@@ -143,6 +143,9 @@ test("HomeHud prerenders the viewport, poster, left title+actions cluster, and r
   assert.match(markup, />NONACOLA3\.COM · 2026</);
   assert.doesNotMatch(markup, /<video\b/);
   assert.match(markup, /<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS<(?:(?!<\/a>).)*>07</);
+  assert.doesNotMatch(markup, /data-hud-event-cobrand|data-hud-event-cta|>NEW</);
+  const worksButton = markup.match(/<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS</)?.[0] ?? "";
+  assert.match(worksButton, /bg-white\/95/);
   assert.match(markup, /<button[^>]*>(?:(?!<\/button>).)*>REEL</);
   assert.match(markup, />LATEST WORKS</);
   assert.match(markup, /href="\/works\/work-newest"/);
@@ -268,6 +271,79 @@ test("/v2 is a static noindex preview and passes only a count and formatted news
   assert.match(hud, /worksCount=\{worksCount\}/);
   assert.match(hud, /latestWorks=\{latestWorks\}/);
   assert.match(hud, /newsItems=\{newsItems\}/);
+  assert.match(hud, /event=\{ACTIVE_HOME_EVENT\}/);
   assert.match(hud, /year=\{new Date\(\)\.getFullYear\(\)\}/);
   assert.doesNotMatch(hud, /\b(?:videos|posts)=\s*\{/);
+});
+
+test("HomeHud renders text co-brand, internal CTA, accent theme, NEW badge, and demotes WORKS when event is active", async () => {
+  const markup = await renderHud({
+    event: {
+      id: "ep01",
+      railLabel: "NEW DROP // EP.01",
+      accent: "#ff4655",
+      accentForeground: "#ffffff",
+      coBrand: { type: "text", kicker: "FEATURED RELEASE", title: "AFTERGLOW" },
+      cta: { label: "WATCH NEW · 《AFTERGLOW》", href: "/works/work-newest" },
+      featuredWorkId: "work-newest",
+      heroPosterUrl: "/events/ep01-poster.webp",
+    },
+  });
+
+  assert.match(markup, /--hud-accent:#ff4655/);
+  assert.match(markup, /--hud-accent-fg:#ffffff/);
+  assert.match(markup, />NEW DROP \/\/ EP\.01</);
+  assert.match(markup, /ep01-poster\.webp/);
+  assert.match(markup, /data-hud-event-cobrand="text"/);
+  assert.match(markup, />FEATURED RELEASE</);
+  assert.match(markup, />AFTERGLOW</);
+  assert.match(markup, /data-hud-event-cta="internal"[^>]*href="\/works\/work-newest"/);
+  assert.match(markup, />WATCH NEW · 《AFTERGLOW》</);
+  assert.match(markup, /data-vt-id="work-newest"[^>]*>(?:(?!<\/a>).)*>NEW</);
+  const worksButton = markup.match(/<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS</)?.[0] ?? "";
+  assert.doesNotMatch(worksButton, /bg-white\/95/);
+  assert.match(worksButton, /bg-\[#0a0a0d\]\/72/);
+});
+
+test("HomeHud supports custom transparent logo co-brand and external https CTA", async () => {
+  const markup = await renderHud({
+    event: {
+      id: "ep02",
+      railLabel: "LIMITED EVENT // 02",
+      accent: "#38bdf8",
+      accentForeground: "#04131c",
+      coBrand: {
+        type: "image",
+        src: "/events/afterglow-logo.svg",
+        alt: "Afterglow Logo",
+        width: 320,
+        height: 96,
+      },
+      cta: { label: "WATCH ON BILIBILI", href: "https://www.bilibili.com/video/BV1test" },
+    },
+  });
+
+  assert.match(markup, /data-hud-event-cobrand="image"/);
+  assert.match(markup, /alt="Afterglow Logo"/);
+  assert.match(markup, /src="\/events\/afterglow-logo\.svg"/);
+  assert.match(markup, /data-hud-event-cta="external"/);
+  assert.match(markup, /href="https:\/\/www\.bilibili\.com\/video\/BV1test"/);
+  assert.match(markup, /target="_blank" rel="noopener noreferrer"/);
+});
+
+test("HomeHud omits invalid event co-brand and unsafe CTA hrefs cleanly", async () => {
+  const markup = await renderHud({
+    event: {
+      id: "unsafe",
+      railLabel: "EVENT",
+      accent: "invalid",
+      accentForeground: "invalid",
+      coBrand: { type: "text", title: "   " },
+      cta: { label: "Click", href: "javascript:alert(1)" },
+    },
+  });
+
+  assert.doesNotMatch(markup, /data-hud-event-cobrand|data-hud-event-cta|javascript:/);
+  const worksButton = markup.match(/<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS</)?.[0] ?? "";
+  assert.match(worksButton, /bg-white\/95/);
 });
