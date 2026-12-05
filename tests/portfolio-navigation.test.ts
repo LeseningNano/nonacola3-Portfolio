@@ -16,6 +16,7 @@ import {
   getActiveNavSection,
   getScrollProgress,
   shouldGateNavbarOnIntro,
+  shouldHideNavbar,
   shouldShowScrollProgress,
   shouldShowServerNotice,
   shouldUseBlackTransition,
@@ -102,6 +103,19 @@ test("navbar intro gating applies only to the homepage and works index", () => {
   assert.equal(shouldGateNavbarOnIntro("/news/example"), false);
   assert.equal(shouldGateNavbarOnIntro("/login"), false);
   assert.equal(shouldGateNavbarOnIntro("/dashboard"), false);
+});
+
+test("navbar hiding applies only to the v2 route tree", () => {
+  assert.equal(shouldHideNavbar("/v2"), true);
+  assert.equal(shouldHideNavbar("/v2/preview"), true);
+  assert.equal(shouldHideNavbar("/"), false);
+  assert.equal(shouldHideNavbar("/works"), false);
+  assert.equal(shouldHideNavbar("/v20"), false);
+});
+
+test("navbar uses the v2 route check alongside its existing admin check", () => {
+  const source = readFileSync(new URL("../components/navbar.tsx", import.meta.url), "utf8");
+  assert.match(source, /if\s*\(isAdminPath\(pathname\)\s*\|\|\s*shouldHideNavbar\(pathname\)\)\s*return null;/);
 });
 
 test("server notice shows only on the homepage", () => {

@@ -4,6 +4,10 @@ export function shouldGateNavbarOnIntro(pathname: string): boolean {
   return pathname === "/" || pathname === "/works";
 }
 
+export function shouldHideNavbar(pathname: string): boolean {
+  return pathname === "/v2" || pathname.startsWith("/v2/");
+}
+
 // 访问提示横幅只在首页（主屏）出现，切换页面即关闭。
 export function shouldShowServerNotice(pathname: string): boolean {
   return pathname === "/";
