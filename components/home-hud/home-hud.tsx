@@ -252,19 +252,18 @@ export function HomeHud({
             style={{ backgroundImage: `url(${JSON.stringify(posterUrl)})` }}
           />
           {videoUrl && <BackdropVideo key={videoUrl} src={videoUrl} />}
+          <div className="absolute inset-0 bg-black/42 backdrop-blur-[2px]" />
+          <div
+            className="absolute inset-0 opacity-25"
+            style={{ backgroundImage: "radial-gradient(circle, black 0.5px, transparent 0.5px)", backgroundSize: "3px 3px" }}
+          />
+          <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/5 to-black/30 md:bg-linear-to-tr" />
           <div
             data-hud-dim-scrim
-            className={`absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${
+            className={`absolute inset-0 bg-black/32 backdrop-blur-[2px] transition-opacity duration-500 ease-out motion-reduce:transition-none ${
               isBackgroundDimmed ? "opacity-100" : "opacity-0"
             }`}
-          >
-            <div
-              className="absolute inset-0 opacity-30"
-              style={{ backgroundImage: "radial-gradient(circle, black 0.5px, transparent 0.5px)", backgroundSize: "3px 3px" }}
-            />
-            <div className="absolute inset-0 bg-black/55 backdrop-blur-[3px]" />
-            <div className="absolute inset-0 bg-linear-to-t from-black/75 via-black/15 to-black/35 md:bg-linear-to-tr" />
-          </div>
+          />
         </div>
 
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 hidden border-white/30 md:block">
