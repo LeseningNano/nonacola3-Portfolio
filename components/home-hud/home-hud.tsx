@@ -395,7 +395,7 @@ export function HomeHud({
           <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit 2xl:right-6 2xl:bottom-6 2xl:size-5 min-[2000px]:size-6" />
         </div>
 
-        <div className="pointer-events-none absolute inset-x-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 flex items-center justify-between gap-3 text-[10px] leading-none tracking-[0.16em] text-white/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:inset-x-8 md:top-4 md:h-4 md:gap-4 md:text-[11px] md:tracking-[0.18em] 2xl:inset-x-11 2xl:top-6 2xl:h-5 2xl:text-xs min-[2000px]:inset-x-12 min-[2000px]:h-6 min-[2000px]:text-[13px]" style={monoFont}>
+        <div className="pointer-events-none absolute inset-x-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 flex items-center justify-between gap-3 text-[10px] leading-none tracking-[0.16em] text-white/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:inset-x-11 md:top-[16.5px] md:-translate-y-1/2 md:gap-4 md:text-[11px] md:tracking-[0.18em] 2xl:inset-x-14 2xl:top-[24.5px] 2xl:text-xs min-[2000px]:inset-x-16 min-[2000px]:text-[13px]" style={monoFont}>
           <span className="inline-flex items-center gap-2 md:gap-2.5">
             <span
               aria-hidden="true"

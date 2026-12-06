@@ -139,7 +139,7 @@ test("HomeHud prerenders the viewport, poster, left title+actions cluster, and r
   assert.match(markup, /data-hud-dim-scrim="true"[^>]*opacity-0/);
   assert.doesNotMatch(markup, /brightness\(0\.45\)/);
   assert.match(markup, /hero-poster\.webp/);
-  assert.match(markup, /md:inset-x-8 md:top-4 md:h-4[^\"]*2xl:inset-x-11 2xl:top-6 2xl:h-5[^\"]*min-\[2000px\]:inset-x-12 min-\[2000px\]:h-6/);
+  assert.match(markup, /md:inset-x-11 md:top-\[16\.5px\] md:-translate-y-1\/2[^\"]*2xl:inset-x-14 2xl:top-\[24\.5px\][^\"]*min-\[2000px\]:inset-x-16/);
   assert.match(markup, />LIVE REEL</);
   assert.match(markup, />NONACOLA3\.COM · 2026</);
   assert.doesNotMatch(markup, /<video\b/);
