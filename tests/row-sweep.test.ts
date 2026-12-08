@@ -3,7 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { NewsSection } from "../components/news-section";
+import { NewsTimeline } from "../components/news-section";
 import type { PostItem } from "../lib/types";
 
 const post: PostItem = {
@@ -15,9 +15,8 @@ const post: PostItem = {
   createdAt: new Date("2026-01-01").toISOString(),
 };
 
-// news. 已改为时间轴（不再用 row-sweep），只保留不回退旧侧边条的断言
 test("news entries never fall back to the old side bar hover", () => {
-  const markup = renderToStaticMarkup(createElement(NewsSection, { posts: [post] }));
+  const markup = renderToStaticMarkup(createElement(NewsTimeline, { posts: [post] }));
   assert.doesNotMatch(markup, /hover:bg-white\/5/);
   assert.doesNotMatch(markup, /before:bg-white/);
 });

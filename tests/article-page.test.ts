@@ -136,9 +136,9 @@ test("a restore flag for another page is left alone", () => {
   assert.equal(storage.getItem(RESTORE_KEY), "home:1000");
 });
 
-test("home and works remember their scroll and back navigation is flagged", () => {
-  assert.match(read("components/home-client.tsx"), /<ScrollMemory page="home" \/>/);
+test("works and news remember their scroll and back navigation is flagged", () => {
   assert.match(read("app/works/page.tsx"), /<ScrollMemory page="works" \/>/);
+  assert.match(read("app/news/page.tsx"), /<ScrollMemory page="news" \/>/);
   assert.match(read("app/layout.tsx"), /<BackNavigationFlag \/>/);
 });
 

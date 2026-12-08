@@ -1,38 +1,12 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import type { PostItem } from "@/lib/types";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
-import { Reveal, SectionDim } from "@/components/viewport-reveal";
-import { SectionHeading } from "@/components/section-heading";
+import { Reveal } from "@/components/viewport-reveal";
 import { buildNewsTimeline, type NewsTimelineEntry } from "@/lib/news-timeline";
 
 export type { PostItem };
 
 const BITCOUNT = { fontFamily: "var(--font-bitcount)" };
-
-// 首页 news.：日志式时间轴。左侧像素字日期（年份只在首条和跨年处标出），
-// 中间竖线串起各条，最新一条实心方点；右侧标签、标题与两行摘要。
-// 文章整块可点进详情，短动态只展示正文。
-export function NewsSection({ posts }: { posts: PostItem[] }) {
-  return (
-    <section id="news" className="relative w-full bg-[#0a0a0a] px-6 md:px-12 lg:px-16 pt-16 pb-8">
-      <SectionDim />
-      <div className="page-cap">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <SectionHeading title="news." />
-          <Reveal variant="content" delay={320} className="self-start md:self-auto">
-            <Link href="/news" className="group inline-flex min-h-11 items-center gap-2 border border-neutral-400 px-5 py-2.5 text-xs tracking-widest text-neutral-300 transition-all duration-300 hover:border-white hover:text-white md:text-sm" style={BITCOUNT}>
-              ALL NEWS
-              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-            </Link>
-          </Reveal>
-        </div>
-        <NewsTimeline posts={posts} />
-      </div>
-    </section>
-  );
-}
 
 export function NewsTimeline({ posts, limit, from }: { posts: PostItem[]; limit?: number; from?: "news" }) {
   const entries = buildNewsTimeline(posts, limit);
