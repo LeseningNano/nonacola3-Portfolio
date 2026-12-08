@@ -4,8 +4,6 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { HeroVideo } from "../components/hero-video";
-import { VideoGrid } from "../components/video-grid";
 import { RelatedWorkCardsView } from "../components/related-work-cards";
 import {
   closeMobileMenuOnDesktop,
@@ -38,82 +36,38 @@ const sampleVideo: VideoRow = {
   date: null,
 };
 
-test("homepage hero shows a scroll hint beside the archive entries", () => {
-  const markup = renderToStaticMarkup(createElement(HeroVideo, { videoUrl: null }));
-
-  assert.match(markup, /SCROLL/);
-  assert.match(markup, /animate-bounce/);
-  assert.match(markup, /motion-reduce:animate-none/);
-});
-
-test("homepage Hero supports a custom poster and retains the bundled fallback", () => {
-  const custom = renderToStaticMarkup(createElement(HeroVideo, {
-    videoUrl: "https://example.com/hero.mp4",
-    posterUrl: "https://example.com/custom-poster.webp",
-  }));
-  const empty = renderToStaticMarkup(createElement(HeroVideo, {
-    videoUrl: "https://example.com/hero.mp4",
-    posterUrl: null,
-  }));
-  const blank = renderToStaticMarkup(createElement(HeroVideo, {
-    videoUrl: "https://example.com/hero.mp4",
-    posterUrl: "   ",
-  }));
-
-  assert.match(custom, /https:\/\/example\.com\/custom-poster\.webp/);
-  assert.match(empty, /hero-poster\.webp/);
-  assert.match(blank, /hero-poster\.webp/);
-});
-
-test("homepage hero groups identity and archive entries over a mobile bottom gradient", () => {
-  const markup = renderToStaticMarkup(createElement(HeroVideo, { videoUrl: null }));
-
-  assert.match(markup, /data-mobile-hero-primary="true"/);
-  assert.match(markup, /bg-gradient-to-t/);
-  assert.match(markup, /from-black\/85/);
-  assert.doesNotMatch(markup, /top-\[40%\]/);
-  assert.match(markup, /md:bottom-28/);
-});
-
-test("homepage works section links to the works index page", () => {
-  const markup = renderToStaticMarkup(
-    createElement(VideoGrid, { videos: [sampleVideo] })
-  );
-
-  assert.match(markup, /href="\/works"/);
-  assert.match(markup, /ALL WORKS/);
-});
-
-test("desktop and mobile navbar menus include Works in the homepage section anchors", () => {
+test("desktop and mobile navbar menus use pure cross-page links to Works and News", () => {
   const source = readFileSync(new URL("../components/navbar.tsx", import.meta.url), "utf8");
   const mobileMenuStart = source.indexOf("{mounted && (");
   assert.ok(mobileMenuStart > 0);
-  assert.match(source, /\{ id: "works", label: "WORKS" \}/);
+  assert.match(source, /\{ id: "works", href: "\/works", label: "WORKS" \}/);
+  assert.match(source, /\{ id: "news", href: "\/news", label: "NEWS" \}/);
+  assert.doesNotMatch(source, /#about|\/#works|\/#news|pending-scroll/);
   for (const menu of [source.slice(0, mobileMenuStart), source.slice(mobileMenuStart)]) {
-    assert.match(menu, /SECTIONS\.map\(/);
-    assert.match(menu, /<a\s+key=\{s\.id\}[\s\S]*?href=\{\`\/#\$\{s\.id\}\`\}\s+onClick=\{\(event\) => handleSectionClick\(event, s\.id\)\}/);
-    assert.doesNotMatch(menu, /s\.id === "works"|href="\/works"|primaryItem/);
+    assert.match(menu, /NAV_ITEMS\.map\(/);
+    assert.match(menu, /<Link[\s\S]*?href=\{item\.href\}/);
   }
 });
 
-test("navbar intro gating applies only to the homepage and works index", () => {
-  assert.equal(shouldGateNavbarOnIntro("/"), true);
+test("navbar intro gating applies only to the works index", () => {
+  assert.equal(shouldGateNavbarOnIntro("/"), false);
   assert.equal(shouldGateNavbarOnIntro("/works"), true);
   assert.equal(shouldGateNavbarOnIntro("/works/example"), false);
+  assert.equal(shouldGateNavbarOnIntro("/news"), false);
   assert.equal(shouldGateNavbarOnIntro("/news/example"), false);
   assert.equal(shouldGateNavbarOnIntro("/login"), false);
   assert.equal(shouldGateNavbarOnIntro("/dashboard"), false);
 });
 
-test("navbar hiding applies only to the v2 route tree", () => {
-  assert.equal(shouldHideNavbar("/v2"), true);
-  assert.equal(shouldHideNavbar("/v2/preview"), true);
-  assert.equal(shouldHideNavbar("/"), false);
+test("navbar hiding applies only to the locked-screen HUD homepage", () => {
+  assert.equal(shouldHideNavbar("/"), true);
   assert.equal(shouldHideNavbar("/works"), false);
-  assert.equal(shouldHideNavbar("/v20"), false);
+  assert.equal(shouldHideNavbar("/works/example"), false);
+  assert.equal(shouldHideNavbar("/news"), false);
+  assert.equal(shouldHideNavbar("/news/example"), false);
 });
 
-test("navbar uses the v2 route check alongside its existing admin check", () => {
+test("navbar uses the homepage hide check alongside its admin check", () => {
   const source = readFileSync(new URL("../components/navbar.tsx", import.meta.url), "utf8");
   assert.match(source, /if\s*\(isAdminPath\(pathname\)\s*\|\|\s*shouldHideNavbar\(pathname\)\)\s*return null;/);
 });
@@ -123,12 +77,6 @@ test("server notice shows only on the homepage", () => {
   assert.equal(shouldShowServerNotice("/works"), false);
   assert.equal(shouldShowServerNotice("/works/example"), false);
   assert.equal(shouldShowServerNotice("/news/example"), false);
-});
-
-test("homepage work cards carry a home return source", () => {
-  const markup = renderToStaticMarkup(createElement(VideoGrid, { videos: [sampleVideo] }));
-
-  assert.match(markup, /href="\/works\/v1\?from=home"/);
 });
 
 test("related work links preserve the homepage source across detail pages", () => {
@@ -167,28 +115,12 @@ test("public page navigation still uses the existing black transition", () => {
   assert.equal(shouldUseBlackTransition("/dashboard-preview", "/works"), true);
 });
 
-test("desktop nav marks Works throughout the Works route tree", () => {
-  assert.equal(getActiveNavSection("/works", {}, 0, 800), "works");
-  assert.equal(getActiveNavSection("/works/abc", {}, 0, 800), "works");
-  assert.equal(getActiveNavSection("/news/abc", { works: 0 }, 5000, 800), "news");
-});
-
-test("desktop nav marks News on its archive and article routes", () => {
-  assert.equal(getActiveNavSection("/news", {}, 0, 800), "news");
-  assert.equal(getActiveNavSection("/news/story", {}, 0, 800), "news");
-});
-
-test("homepage nav follows the section crossing 40% of the viewport", () => {
-  const tops = { works: 900, news: 2400, about: 3000 };
-  assert.equal(getActiveNavSection("/", tops, 0, 1000), null);
-  assert.equal(getActiveNavSection("/", tops, 600, 1000), "works");
-  assert.equal(getActiveNavSection("/", tops, 2100, 1000), "news");
-  assert.equal(getActiveNavSection("/", tops, 2700, 1000), "about");
-});
-
-test("homepage nav tolerates missing sections", () => {
-  assert.equal(getActiveNavSection("/", { works: 900, about: 3000 }, 2100, 1000), "works");
-  assert.equal(getActiveNavSection("/", {}, 2100, 1000), null);
+test("desktop nav marks Works and News across their route trees", () => {
+  assert.equal(getActiveNavSection("/works"), "works");
+  assert.equal(getActiveNavSection("/works/abc"), "works");
+  assert.equal(getActiveNavSection("/news"), "news");
+  assert.equal(getActiveNavSection("/news/story"), "news");
+  assert.equal(getActiveNavSection("/"), null);
 });
 
 test("scroll progress is clamped and safe on short pages", () => {
@@ -199,8 +131,8 @@ test("scroll progress is clamped and safe on short pages", () => {
   assert.equal(getScrollProgress(0, 800, 1000), 0);
 });
 
-test("scroll progress line only shows on the homepage and works index", () => {
-  assert.equal(shouldShowScrollProgress("/"), true);
+test("scroll progress line only shows on the works index", () => {
+  assert.equal(shouldShowScrollProgress("/"), false);
   assert.equal(shouldShowScrollProgress("/works"), true);
   assert.equal(shouldShowScrollProgress("/works/abc"), false);
   assert.equal(shouldShowScrollProgress("/news/abc"), false);
@@ -216,7 +148,6 @@ test("navbar uses inline desktop links and keeps the mobile menu", () => {
   assert.match(source, /shouldShowScrollProgress/);
   assert.match(source, /aria-current/);
   assert.match(source, /motion-reduce:transition-none/);
-  // 桌面右侧抽屉与遮罩已移除
   assert.doesNotMatch(source, /w-1\/4 min-w-\[320px\]/);
 });
 
@@ -272,14 +203,4 @@ test("font-ready remeasurement runs after font loading and respects cleanup", as
   await Promise.resolve();
   assert.equal(measurements, 1);
   cancel();
-});
-
-test("homepage nav marks the last section once the page bottom is reached", () => {
-  const tops = { works: 900, news: 2400, about: 3000 };
-  // 视口较高时 about 上沿到不了 40% 线，但滚到底时应高亮 ABOUT
-  assert.equal(getActiveNavSection("/", tops, 2400, 1100, 3500), "about");
-  assert.equal(getActiveNavSection("/", tops, 2300, 1100, 3500), "news");
-  assert.equal(getActiveNavSection("/", { works: 900, news: 2400 }, 2400, 1100, 3500), "news");
-  // 页面比视口还短时不算「到底」，仍停在 Hero
-  assert.equal(getActiveNavSection("/", tops, 0, 1000, 900), null);
 });

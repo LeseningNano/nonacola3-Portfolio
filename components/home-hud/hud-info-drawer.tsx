@@ -90,7 +90,7 @@ export function HudInfoDrawer({
         aria-label="个人信息与联系方式"
         aria-hidden={!open}
         inert={!open}
-        className={`grid transition-[grid-template-rows,opacity] duration-[220ms] ease-(--ease-menu) motion-reduce:transition-none ${
+        className={`grid select-text transition-[grid-template-rows,opacity] duration-[220ms] ease-(--ease-menu) motion-reduce:transition-none ${
           open ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0"
         }`}
       >

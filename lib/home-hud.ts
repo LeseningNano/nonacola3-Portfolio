@@ -77,7 +77,7 @@ export function buildHudLatestWorks(
         ? createThumbnailProxyPath(video.thumbnail) ?? video.thumbnail
         : null,
       meta: formatWorkMeta([getWorkYear(toIsoDate(video.date)), video.category]),
-      href: `/works/${video.id}`,
+      href: `/works/${video.id}?from=home`,
     }));
 }
 

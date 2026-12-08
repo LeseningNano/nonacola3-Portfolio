@@ -4,9 +4,6 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getPostExcerpt } from "../lib/post-excerpt";
-import { NewsSection } from "../components/news-section";
-import { AboutSection } from "../components/about-section";
-import { VideoGrid } from "../components/video-grid";
 import { Footer } from "../components/footer";
 import type { PostItem } from "../lib/types";
 
@@ -33,23 +30,12 @@ test("post excerpt is cut with an ellipsis past the limit", () => {
   assert.ok(excerpt.endsWith("…"));
 });
 
-test("homepage sections and footer share a 1920px content cap", () => {
+test("footer shares the 1920px content cap", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /\.page-cap\s*\{[^}]*max-width:\s*1792px/);
 
-  const parts = [
-    renderToStaticMarkup(createElement(VideoGrid, { videos: [] })),
-    renderToStaticMarkup(createElement(NewsSection, { posts: [] })),
-    renderToStaticMarkup(createElement(AboutSection)),
-    renderToStaticMarkup(createElement(Footer)),
-  ];
-  for (const markup of parts) assert.match(markup, /class="page-cap/);
-});
-
-test("about grows avatar and bio on very wide screens", () => {
-  const markup = renderToStaticMarkup(createElement(AboutSection));
-  assert.match(markup, /2xl:h-60 2xl:w-60/);
-  assert.match(markup, /2xl:text-xl/);
+  const markup = renderToStaticMarkup(createElement(Footer));
+  assert.match(markup, /class="page-cap/);
 });
 
 test("navbar content stays full width until its background appears, then glides into the 1920 cap", async () => {

@@ -11,10 +11,10 @@ import { WorksLanguageProvider } from "../components/works-index/works-language-
 test("home and works send only summary data to client components", () => {
   const home = readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
   const works = readFileSync(new URL("../app/works/page.tsx", import.meta.url), "utf8");
-  assert.match(home, /selectHomeWorks\(videos\.map/);
-  assert.match(home, /posts\.slice\(0, HOME_NEWS_LIMIT\)/);
-  assert.match(home, /description: null/);
-  assert.match(home, /p\.title !== null \? getPostExcerpt\(p\.body\) : p\.body/);
+  assert.match(home, /const worksCount = videos\.length;/);
+  assert.match(home, /const latestWorks = buildHudLatestWorks\(videos\);/);
+  assert.match(home, /posts\.slice\(0, HOME_HUD_NEWS_LIMIT\)/);
+  assert.match(home, /body:\s*post\.title === null \? post\.body : ""/);
   assert.match(works, /description: null/);
 });
 

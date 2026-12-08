@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { buildNewsTimeline, HOME_NEWS_LIMIT } from "../lib/news-timeline";
-import { NewsSection, NewsTimeline } from "../components/news-section";
+import { NewsTimeline } from "../components/news-section";
 import type { PostItem } from "../lib/types";
 
 const post = (id: string, iso: string, title: string | null, body = "正文第一句。第二句。", tag: string | null = "公告"): PostItem => ({
@@ -23,7 +23,7 @@ const posts = [
   post("e", "2026-07-20T12:00:00+08:00", "【重要】关于网站访问速度缓慢"),
 ];
 
-test("homepage timeline shows at most four entries", () => {
+test("default news timeline shows at most four entries", () => {
   assert.equal(HOME_NEWS_LIMIT, 4);
   assert.deepEqual(buildNewsTimeline(posts).map((entry) => entry.id), ["a", "b", "c", "d"]);
 });
@@ -44,38 +44,30 @@ test("articles carry a plain-text excerpt; short posts show their body instead",
   assert.equal(short.text, "网站进入试运营阶段，可能有未预料的错误出现。");
 });
 
-test("news section renders the timeline with links only for articles", () => {
-  const markup = renderToStaticMarkup(createElement(NewsSection, { posts }));
+test("news timeline renders links only for articles", () => {
+  const markup = renderToStaticMarkup(createElement(NewsTimeline, { posts }));
 
   assert.match(markup, /data-news-timeline=""/);
   assert.equal(markup.match(/data-news-entry=""/g)?.length, 4);
-  // 最新一条实心方点，其余空心
   assert.equal(markup.match(/data-news-dot="latest"/g)?.length, 1);
   assert.equal(markup.match(/data-news-dot="past"/g)?.length, 3);
-  // 文章整块可点，短动态不是链接
   assert.match(markup, /<a(?=[^>]*href="\/news\/a")(?=[^>]*data-news-entry="")[^>]*>/);
   assert.doesNotMatch(markup, /href="\/news\/d"/);
-  // 像素字日期与年份
   assert.match(markup, />01\.03</);
   assert.match(markup, />2027</);
-  // 摘要最多两行
   assert.match(markup, /line-clamp-2[^"]*"[^>]*>你好 新年快乐/);
-  // 沿用宽屏上限与整体淡入
-  assert.match(markup, /class="page-cap/);
   assert.match(markup, /data-reveal="content"/);
   assert.ok(!markup.includes("data-reveal-pending"));
 });
 
-test("news section keeps its empty state", () => {
-  const markup = renderToStaticMarkup(createElement(NewsSection, { posts: [] }));
+test("news timeline keeps its empty state", () => {
+  const markup = renderToStaticMarkup(createElement(NewsTimeline, { posts: [] }));
   assert.match(markup, /暂无动态。/);
   assert.doesNotMatch(markup, /data-news-timeline/);
 });
 
-test("archive timeline shares the homepage layout and includes every post", () => {
-  const homepage = renderToStaticMarkup(createElement(NewsSection, { posts }));
+test("archive timeline includes every post with news return param", () => {
   const archive = renderToStaticMarkup(createElement(NewsTimeline, { posts, limit: Infinity, from: "news" }));
-  assert.match(homepage, /ALL NEWS/);
   assert.equal(archive.match(/data-news-entry=""/g)?.length, 5);
   assert.match(archive, /href="\/news\/e\?from=news"/);
   assert.match(archive, /data-news-timeline=""/);

@@ -359,31 +359,6 @@ body::after {
   to { opacity: 0; transform: scale(0.94); }
 }
 
-/* About 名字悬停别名：仅在悬停/聚焦 nonacola3 时从右侧边缘滑入、移开滑出 */
-.about-alias-mask {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: baseline;
-  pointer-events: none;
-}
-.about-alias-text {
-  display: inline-block;
-  transform: translateX(-100%);
-  opacity: 0;
-  transition: transform 420ms var(--ease-menu), opacity 320ms var(--ease-menu);
-}
-.about-alias-trigger:hover ~ .about-alias-mask .about-alias-text,
-.about-alias-trigger:focus-visible ~ .about-alias-mask .about-alias-text {
-  transform: translateX(0);
-  opacity: 1;
-}
-@media (prefers-reduced-motion: reduce) {
-  .about-alias-text {
-    transform: none;
-    transition: opacity 150ms ease;
-  }
-}
-
 @keyframes loading-bar {
   0% { transform: scaleX(0); }
   20% { transform: scaleX(0.3); }
@@ -523,35 +498,6 @@ body::after {
   }
 }
 
-/* about. 头像：中线先从中间横向亮起，随后画面自中线上下拉开、图片从 1.12 回落。
-   与上面的卡片一样，裁切放在子元素 .avatar-frame 上，被观察的外层保持完整可见面积。
-   默认（SSR / 无 JS / 样式缺失）不裁切、中线透明，绝不会遮住头像 */
-[data-reveal="avatar"] .avatar-frame {
-  clip-path: inset(0);
-  transition: clip-path 700ms var(--ease-menu) calc(var(--reveal-delay, 0ms) + 360ms);
-}
-[data-reveal="avatar"] .avatar-image {
-  transition: transform 1100ms var(--ease-menu) calc(var(--reveal-delay, 0ms) + 360ms);
-}
-[data-reveal-pending][data-reveal="avatar"] .avatar-frame {
-  clip-path: inset(50% 0 50% 0);
-}
-[data-reveal-pending][data-reveal="avatar"] .avatar-image {
-  transform: scale(1.12);
-}
-.avatar-seam {
-  opacity: 0;
-  transform-origin: center;
-}
-[data-reveal-visible][data-reveal="avatar"] .avatar-seam {
-  animation: avatar-seam 900ms var(--ease-menu) var(--reveal-delay, 0ms) both;
-}
-@keyframes avatar-seam {
-  0% { opacity: 1; transform: scaleX(0); }
-  40% { opacity: 1; transform: scaleX(1); }
-  100% { opacity: 0; transform: scaleX(1); }
-}
-
 /* 区块遮光层：进入视口前压暗，进入后淡出，模拟镜头换段；JS 关闭时默认透明 */
 [data-reveal="dim"] {
   opacity: 0;
@@ -563,34 +509,6 @@ body::after {
 [data-reveal-visible][data-reveal="dim"] {
   opacity: 0;
 }
-
-/* Hero 入场：名字逐字从遮罩下升起，副标题与按钮紧随其后（节奏见 lib/hero-intro.ts）。
-   pending 只在首访、加载层遮住页面时由 HeroVideo 设置 */
-.hero-letter {
-  display: inline-block;
-  transition: transform 800ms var(--ease-menu) var(--intro-delay, 0ms);
-}
-[data-hero-intro="pending"] .hero-letter {
-  transform: translateY(110%);
-}
-.hero-sub {
-  transition:
-    opacity 600ms var(--ease-menu) var(--intro-delay, 0ms),
-    transform 600ms var(--ease-menu) var(--intro-delay, 0ms);
-}
-.hero-sub[data-hero-intro="pending"] {
-  opacity: 0;
-  transform: translateY(10px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .hero-letter,
-  .hero-sub {
-    transition: none !important;
-    transform: none !important;
-    opacity: 1 !important;
-  }
-}
-/* end Hero 入场 */
 
 /* row-sweep：列表行悬停时底色从左向右铺满（News 列表、全部作品列表共用）。
    isolation + 负 z-index 让底色垫在文字之下，不必改动子元素定位 */
@@ -624,49 +542,20 @@ body::after {
 }
 /* end row-sweep */
 
-/* 首访加载画面（components/loading-screen.tsx）：阶段由 data-loader-phase 驱动，
-   时长与 lib/loader-intro.ts 的 LOADER_SEAM_MS / LOADER_CURTAIN_MS 一致 */
-.loader-panel-top,
-.loader-panel-bottom {
-  transition: transform 700ms cubic-bezier(0.7, 0, 0.2, 1);
+/* 首页黑色渐入遮罩：首次绘制即覆黑，随后 750ms 平滑淡出露出大厅 HUD */
+@keyframes hud-black-fade-in {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
-[data-loader-phase="open"] .loader-panel-top,
-[data-loader-phase="done"] .loader-panel-top {
-  transform: translateY(-100%);
-}
-[data-loader-phase="open"] .loader-panel-bottom,
-[data-loader-phase="done"] .loader-panel-bottom {
-  transform: translateY(100%);
-}
-.loader-seam {
-  transform: scaleX(0);
-  transition: transform 220ms var(--ease-menu), opacity 300ms ease;
-}
-[data-loader-phase="seam"] .loader-seam {
-  transform: scaleX(1);
-}
-[data-loader-phase="open"] .loader-seam,
-[data-loader-phase="done"] .loader-seam {
-  transform: scaleX(1);
-  opacity: 0;
-}
-.loader-content {
-  transition: opacity 200ms ease;
-}
-[data-loader-phase="seam"] .loader-content,
-[data-loader-phase="open"] .loader-content,
-[data-loader-phase="done"] .loader-content {
-  opacity: 0;
+.hud-black-fade-in {
+  animation: hud-black-fade-in 750ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .loader-panel-top,
-  .loader-panel-bottom,
-  .loader-seam,
-  .loader-content {
-    transition: none !important;
+  .hud-black-fade-in {
+    display: none;
   }
 }
-/* end 首访加载画面 */
+/* end 首页黑色渐入遮罩 */
 
 /* Works Showreel 开场：中线亮起后上下黑幕拉开（与首页加载画面同款）。
    黑幕在 570ms 后开始，700ms 后结束，与 works-intro.tsx 的 INTRO_TOTAL_MS = 1270 对应。 */
@@ -744,14 +633,5 @@ body::after {
   }
   [data-reveal-pending][data-reveal="heading"] .reveal-inner {
     transform: none !important;
-  }
-  [data-reveal="avatar"] .avatar-frame,
-  [data-reveal="avatar"] .avatar-image {
-    transition: none !important;
-    clip-path: none !important;
-    transform: none !important;
-  }
-  .avatar-seam {
-    display: none;
   }
 }

@@ -36,7 +36,6 @@ export interface HomeHudProps {
   showreel: { showreelUrl: string; videoType: "url" | "upload" };
   siteNotice: SiteNoticeValue | null;
   event?: HomeEventConfig | null;
-  year?: number;
 }
 
 type NetworkConnection = EventTarget & { saveData?: boolean; effectiveType?: string };
@@ -237,10 +236,10 @@ export function HomeHud({
   showreel,
   siteNotice,
   event = null,
-  year = 2026,
 }: HomeHudProps) {
   const [infoOpen, setInfoOpen] = useState(false);
   const [showShowreel, setShowShowreel] = useState(false);
+  const [introVeilDone, setIntroVeilDone] = useState(false);
   const [hoveredZone, setHoveredZone] = useState<"left" | "right" | null>(null);
   const [focusedZone, setFocusedZone] = useState<"left" | "right" | null>(null);
   const [mobilePanelRevealed, setMobilePanelRevealed] = useState(false);
@@ -281,6 +280,12 @@ export function HomeHud({
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("portfolio-intro-done"));
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const frame = requestAnimationFrame(() => setIntroVeilDone(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const timer = setTimeout(() => setIntroVeilDone(true), 900);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -347,7 +352,7 @@ export function HomeHud({
 
   return (
     <main
-      className="relative min-h-[100dvh] w-full bg-[#080809] text-white md:h-screen md:overflow-hidden"
+      className="relative min-h-[100dvh] w-full select-none bg-[#080809] text-white md:h-screen md:overflow-hidden"
       style={eventThemeStyle}
     >
       <div className="relative min-h-[100dvh] w-full md:h-full md:min-h-0" inert={showShowreel} aria-hidden={showShowreel || undefined}>
@@ -395,29 +400,13 @@ export function HomeHud({
           <span className="absolute right-4 bottom-4 size-4 border-r border-b border-inherit 2xl:right-6 2xl:bottom-6 2xl:size-5 min-[2000px]:size-6" />
         </div>
 
-        <div className="pointer-events-none absolute inset-x-4 top-[calc(env(safe-area-inset-top)+1rem)] z-10 flex items-center justify-between gap-3 text-[10px] leading-none tracking-[0.16em] text-white/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.65)] md:inset-x-7 md:top-7 md:gap-4 md:text-[11px] md:tracking-[0.18em] 2xl:inset-x-10 2xl:top-10 2xl:text-xs min-[2000px]:inset-x-11 min-[2000px]:top-11 min-[2000px]:text-[13px]" style={monoFont}>
-          <span className="inline-flex items-center gap-2 md:gap-2.5">
-            <span
-              aria-hidden="true"
-              className="size-1.5 bg-white 2xl:size-2"
-              style={
-                activeEvent
-                  ? { backgroundColor: "var(--hud-accent)", boxShadow: "0 0 10px var(--hud-accent)" }
-                  : undefined
-              }
-            />
-            {activeEvent ? activeEvent.railLabel : videoUrl ? "LIVE REEL" : "PORTFOLIO"}
-          </span>
-          <span>NONACOLA3.COM · {year}</span>
-        </div>
-
         <ServerNotice notice={siteNotice} />
 
-        <div className="relative z-10 flex flex-col px-4 md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pt-16 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
+        <div className="relative z-10 flex flex-col px-4 md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pt-12 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
           <div
             data-hud-zone="left"
             {...createZoneHandlers("left")}
-            className="flex min-h-[100dvh] w-full min-w-0 flex-col justify-end gap-3 pt-[calc(env(safe-area-inset-top)+3.75rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)] md:min-h-0 md:w-fit md:justify-start md:gap-4 md:pt-0 md:pb-0 2xl:gap-5 min-[2000px]:gap-6"
+            className="flex min-h-[100dvh] w-full min-w-0 flex-col justify-end gap-3 pt-[calc(env(safe-area-inset-top)+1.5rem)] pb-[calc(env(safe-area-inset-bottom)+1.25rem)] md:min-h-0 md:w-fit md:justify-start md:gap-4 md:pt-0 md:pb-0 2xl:gap-5 min-[2000px]:gap-6"
           >
             {activeEvent?.coBrand ? (
               <div className="flex items-center gap-3 md:gap-4 2xl:gap-5">
@@ -550,6 +539,15 @@ export function HomeHud({
           </div>
         </div>
       </div>
+
+      {!introVeilDone && (
+        <div
+          aria-hidden="true"
+          data-hud-intro-veil
+          onAnimationEnd={() => setIntroVeilDone(true)}
+          className="hud-black-fade-in pointer-events-none fixed inset-0 z-40 bg-[#0a0a0a]"
+        />
+      )}
 
       {showShowreel && (
         <ShowreelModal initialShowreel={{ showreelUrl, videoType: showreel.videoType }} onClose={() => setShowShowreel(false)} />

@@ -128,13 +128,6 @@ export function formatWorkMeta(parts: Array<string | null | undefined>): string 
     .join(" · ");
 }
 
-// 首页作品区：按后台顺序取前 6 个；手机端只显示前 3 个（由组件用 CSS 隐藏）
-export const HOME_WORKS_LIMIT = 6;
-
-export function selectHomeWorks(videos: VideoRow[]): VideoRow[] {
-  return videos.slice(0, HOME_WORKS_LIMIT);
-}
-
 // /works 精选横向胶片：按滚动位置取最近的卡片序号，并限制在有效范围内
 export function getReelIndex(scrollLeft: number, step: number, count: number): number {
   if (count <= 0 || step <= 0) return 0;

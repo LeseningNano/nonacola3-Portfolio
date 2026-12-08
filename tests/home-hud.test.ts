@@ -99,14 +99,14 @@ test("HUD latest works selects two newest videos by date or createdAt and proxie
       title: "Newest MV",
       thumbnail: "/media/thumbnail?url=https%3A%2F%2Fkq4mwotlyfyzycmp.public.blob.vercel-storage.com%2Fthumb-newest.webp",
       meta: "2026 · MV",
-      href: "/works/work-newest",
+      href: "/works/work-newest?from=home",
     },
     {
       id: "work-second",
       title: "Recent Cut",
       thumbnail: "/local-thumb.webp",
       meta: "MAD",
-      href: "/works/work-second",
+      href: "/works/work-second?from=home",
     },
   ]);
   assert.deepEqual(buildHudLatestWorks(sampleVideos, 0), []);
@@ -123,14 +123,14 @@ async function renderHud(overrides: Partial<HomeHudProps> = {}) {
     newsItems: buildHudNewsItems(posts, 3),
     showreel: { showreelUrl: "/reel.mp4", videoType: "upload" },
     siteNotice: null,
-    year: 2026,
     ...overrides,
   }));
 }
 
-test("HomeHud prerenders the viewport, poster, left title+actions cluster, and right latest works above news", async () => {
+test("HomeHud prerenders the viewport, black fade-in veil, non-selectable HUD, left title+actions, and right stack", async () => {
   const markup = await renderHud();
-  assert.match(markup, /min-h-\[100dvh\][^\"]*md:h-screen md:overflow-hidden/);
+  assert.match(markup, /<main[^>]*select-none[^>]*min-h-\[100dvh\]|<main[^>]*min-h-\[100dvh\][^\"]*select-none[^\"]*md:h-screen md:overflow-hidden/);
+  assert.match(markup, /data-hud-intro-veil="true"[^>]*hud-black-fade-in/);
   assert.match(markup, /env\(safe-area-inset-top\)/);
   assert.match(markup, /<h1[^>]*whitespace-nowrap[^>]*clamp\([^)]*\)[^>]*>nonacola3<\/h1>/);
   assert.match(markup, /data-hud-zone="left"[^>]*min-h-\[100dvh\][^\"]*md:min-h-0 md:w-fit/);
@@ -139,9 +139,7 @@ test("HomeHud prerenders the viewport, poster, left title+actions cluster, and r
   assert.match(markup, /data-hud-dim-scrim="true"[^>]*opacity-0/);
   assert.doesNotMatch(markup, /brightness\(0\.45\)/);
   assert.match(markup, /hero-poster\.webp/);
-  assert.match(markup, /md:inset-x-7 md:top-7[^\"]*2xl:inset-x-10 2xl:top-10[^\"]*min-\[2000px\]:inset-x-11 min-\[2000px\]:top-11/);
-  assert.match(markup, />LIVE REEL</);
-  assert.match(markup, />NONACOLA3\.COM · 2026</);
+  assert.doesNotMatch(markup, />LIVE REEL<|>PORTFOLIO<|NONACOLA3\.COM/);
   assert.doesNotMatch(markup, /<video\b/);
   assert.match(markup, /<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS<(?:(?!<\/a>).)*>07</);
   assert.doesNotMatch(markup, /data-hud-event-cobrand|data-hud-event-cta|>NEW</);
@@ -149,11 +147,16 @@ test("HomeHud prerenders the viewport, poster, left title+actions cluster, and r
   assert.match(worksButton, /bg-white\/95/);
   assert.match(markup, /<button[^>]*>(?:(?!<\/button>).)*>REEL</);
   assert.match(markup, />LATEST WORKS</);
-  assert.match(markup, /href="\/works\/work-newest"/);
+  assert.match(markup, /href="\/works\/work-newest\?from=home"/);
   assert.match(markup, /data-vt-id="work-newest"/);
   assert.match(markup, /Newest MV/);
-  assert.match(markup, /href="\/works\/work-second"/);
+  assert.match(markup, /href="\/works\/work-second\?from=home"/);
   assert.match(markup, /Recent Cut/);
+
+  const css = readFileSync("app/globals.css", "utf8");
+  assert.match(css, /@keyframes hud-black-fade-in/);
+  assert.match(css, /\.hud-black-fade-in\s*\{/);
+  assert.match(css, /prefers-reduced-motion[\s\S]*\.hud-black-fade-in[\s\S]*display:\s*none/);
 
   // Verify ordering: h1 -> WORKS/REEL (left cluster) -> LATEST WORKS -> NEWS FEED -> INFO
   const h1Index = markup.indexOf(">nonacola3</h1>");
@@ -177,7 +180,6 @@ test("HomeHud spans the Works action and shows empty states without a reel, work
   const worksLink = markup.match(/<a[^>]*href="\/works"[^>]*>(?:(?!<\/a>).)*>WORKS</)?.[0] ?? "";
   assert.match(worksLink, /\bcol-span-2\b/);
   assert.doesNotMatch(markup, />REEL</);
-  assert.match(markup, />PORTFOLIO</);
   assert.match(markup, />暂无作品。<\/p>/);
   assert.match(markup, />暂无动态。<\/p>/);
   assert.match(markup, /href="\/news"[^>]*>ALL/);
@@ -197,7 +199,7 @@ test("HomeHud renders two news entries with article and archive links", async ()
 test("HomeHud prerenders the closed Info disclosure and all contact links", async () => {
   const markup = await renderHud();
   assert.match(markup, /<button[^>]*aria-expanded="false"[^>]*aria-controls="hud-info-panel"/);
-  assert.match(markup, /id="hud-info-panel"[^>]*aria-hidden="true"[^>]*\binert=""/);
+  assert.match(markup, /id="hud-info-panel"[^>]*aria-hidden="true"[^>]*\binert=""[^>]*select-text/);
   assert.doesNotMatch(markup, /id="hud-info-panel"[^>]*md:absolute/);
   assert.match(markup, /a\.k\.a\. ナノナ/);
   assert.match(markup, /自我迭代中/);
@@ -256,13 +258,14 @@ test("ShowreelModal exposes dialog semantics, close label, focus trap, and backg
   assert.match(hudSource, /inert=\{showShowreel\}/);
 });
 
-test("/v2 is a static noindex preview and passes only a count and formatted news to HomeHud", () => {
-  const path = "app/v2/page.tsx";
-  assert.ok(existsSync(path), "/v2 page is missing");
+test("/ is the static HUD homepage without noindex and passes only slim props to HomeHud", () => {
+  assert.equal(existsSync("app/v2/page.tsx"), false, "/v2 preview route should be removed");
+  const path = "app/page.tsx";
+  assert.ok(existsSync(path), "/ page is missing");
   const source = readFileSync(path, "utf8");
   assert.match(source, /export const dynamic = "force-static";/);
   assert.match(source, /export const revalidate = 300;/);
-  assert.match(source, /robots:\s*\{\s*index:\s*false,\s*follow:\s*false\s*\}/);
+  assert.doesNotMatch(source, /robots:\s*\{\s*index:\s*false/);
   assert.match(source, /const worksCount = videos\.length;/);
   assert.match(source, /const latestWorks = buildHudLatestWorks\(videos\);/);
   assert.match(source, /createdAt:\s*new Date\(post\.createdAt\)\.toISOString\(\)/);
@@ -273,7 +276,6 @@ test("/v2 is a static noindex preview and passes only a count and formatted news
   assert.match(hud, /latestWorks=\{latestWorks\}/);
   assert.match(hud, /newsItems=\{newsItems\}/);
   assert.match(hud, /event=\{ACTIVE_HOME_EVENT\}/);
-  assert.match(hud, /year=\{new Date\(\)\.getFullYear\(\)\}/);
   assert.doesNotMatch(hud, /\b(?:videos|posts)=\s*\{/);
 });
 
@@ -293,7 +295,6 @@ test("HomeHud renders text co-brand, internal CTA, accent theme, NEW badge, and 
 
   assert.match(markup, /--hud-accent:#ff4655/);
   assert.match(markup, /--hud-accent-fg:#ffffff/);
-  assert.match(markup, />NEW DROP \/\/ EP\.01</);
   assert.match(markup, /ep01-poster\.webp/);
   assert.match(markup, /data-hud-event-cobrand="text"/);
   assert.match(markup, />FEATURED RELEASE</);

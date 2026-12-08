@@ -1,53 +1,47 @@
-import { getHero, getVideos, getPublishedPosts, getShowreel, getSiteNotice } from "@/lib/data";
+import { HomeHud } from "@/components/home-hud/home-hud";
+import { getHero, getPublishedPosts, getShowreel, getSiteNotice, getVideos } from "@/lib/data";
 import { resolveHeroMedia } from "@/lib/hero";
+import { ACTIVE_HOME_EVENT } from "@/lib/home-event";
+import { buildHudLatestWorks, buildHudNewsItems, HOME_HUD_NEWS_LIMIT } from "@/lib/home-hud";
 import { resolveShowreel } from "@/lib/showreel";
 import { resolveSiteNotice } from "@/lib/site-notice";
-import { selectHomeWorks } from "@/lib/works-index";
-import { HOME_NEWS_LIMIT } from "@/lib/news-timeline";
-import { getPostExcerpt } from "@/lib/post-excerpt";
-import { HomeClient } from "@/components/home-client";
-import type { VideoRow, PostItem } from "@/lib/types";
+import type { PostItem } from "@/lib/types";
 
 export const dynamic = "force-static";
 export const revalidate = 300;
 
 export default async function Home() {
-  const [heroRecord, videos, posts, showreelRecord, noticeRecord] = await Promise.all([getHero(), getVideos(), getPublishedPosts(), getShowreel(), getSiteNotice()]);
+  const [heroRecord, videos, posts, showreelRecord, noticeRecord] = await Promise.all([
+    getHero(),
+    getVideos(),
+    getPublishedPosts(),
+    getShowreel(),
+    getSiteNotice(),
+  ]);
   const hero = resolveHeroMedia(heroRecord);
   const showreel = resolveShowreel(showreelRecord);
-
-  const serializedVideos: VideoRow[] = selectHomeWorks(videos.map((v) => ({
-    id: v.id,
-    title: v.title,
-    description: null,
-    summary: v.summary,
-    role: v.role,
-    tools: v.tools,
-    category: v.category,
-    embedUrl: v.embedUrl,
-    thumbnail: v.thumbnail,
-    featured: v.featured,
-    order: v.order,
-    date: v.date ? new Date(v.date).toISOString() : null,
-  })));
-
-  const serializedPosts: PostItem[] = posts.slice(0, HOME_NEWS_LIMIT).map((p) => ({
-    id: p.id,
-    title: p.title,
-    body: p.title !== null ? getPostExcerpt(p.body) : p.body,
-    tag: p.tag,
-    published: p.published,
-    createdAt: new Date(p.createdAt).toISOString(),
+  const worksCount = videos.length;
+  const latestWorks = buildHudLatestWorks(videos);
+  const serializedPosts: PostItem[] = posts.slice(0, HOME_HUD_NEWS_LIMIT).map((post) => ({
+    id: post.id,
+    title: post.title,
+    body: post.title === null ? post.body : "",
+    tag: post.tag,
+    published: post.published,
+    createdAt: new Date(post.createdAt).toISOString(),
   }));
+  const newsItems = buildHudNewsItems(serializedPosts);
 
   return (
-    <HomeClient
+    <HomeHud
       heroVideoUrl={hero?.blobUrl ?? null}
       heroPosterUrl={hero?.posterUrl ?? null}
-      videos={serializedVideos}
-      posts={serializedPosts}
+      worksCount={worksCount}
+      latestWorks={latestWorks}
+      newsItems={newsItems}
       showreel={{ showreelUrl: showreel.showreelUrl, videoType: showreel.videoType }}
       siteNotice={resolveSiteNotice(noticeRecord)}
+      event={ACTIVE_HOME_EVENT}
     />
   );
 }
