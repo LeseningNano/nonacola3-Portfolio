@@ -18,10 +18,13 @@ test("home and works send only summary data to client components", () => {
   assert.match(works, /description: null/);
 });
 
-test("disabled or empty notices render nothing", () => {
+test("disabled or empty notices render nothing and active notices anchor flush to top-0", () => {
   assert.equal(renderToStaticMarkup(createElement(ServerNotice, { notice: null })), "");
   assert.equal(renderToStaticMarkup(createElement(ServerNotice, { notice: { enabled: false, text: "Hi", href: "" } })), "");
   assert.equal(renderToStaticMarkup(createElement(ServerNotice, { notice: { enabled: true, text: " ", href: "" } })), "");
+  const source = readFileSync(new URL("../components/server-notice.tsx", import.meta.url), "utf8");
+  assert.match(source, /fixed top-0 left-0 right-0/);
+  assert.doesNotMatch(source, /fixed top-16/);
 });
 
 test("notice message chooses internal, external, or plain text markup", () => {
