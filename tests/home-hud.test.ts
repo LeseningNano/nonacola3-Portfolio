@@ -277,6 +277,9 @@ test("/ is the static HUD homepage without noindex and passes only slim props to
   assert.match(hud, /newsItems=\{newsItems\}/);
   assert.match(hud, /event=\{ACTIVE_HOME_EVENT\}/);
   assert.doesNotMatch(hud, /\b(?:videos|posts)=\s*\{/);
+
+  const layout = readFileSync("app/layout.tsx", "utf8");
+  assert.doesNotMatch(layout, /pre-loader|hero-loaded/);
 });
 
 test("HomeHud renders text co-brand, internal CTA, accent theme, NEW badge, and demotes WORKS when event is active", async () => {
