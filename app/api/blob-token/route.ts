@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/api-auth";
 import { fail } from "@/lib/api-utils";
 import {
+  formatStorageError,
   isAllowedUploadContentType,
   MAX_MEDIA_UPLOAD_BYTES,
   sanitizeUploadKey,
@@ -39,7 +40,8 @@ export async function POST(req: NextRequest) {
   try {
     const signed = await createPresignedUpload({ key, contentType });
     return NextResponse.json(signed);
-  } catch {
-    return fail("Failed to generate upload URL", 502);
+  } catch (error) {
+    console.error("[blob-token] Failed to generate upload URL:", error);
+    return fail(formatStorageError("Failed to generate upload URL", error), 502);
   }
 }

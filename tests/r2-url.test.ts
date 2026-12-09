@@ -3,9 +3,11 @@ import test from "node:test";
 import {
   buildR2PublicUrl,
   extractR2KeyFromUrl,
+  formatStorageError,
   isAllowedUploadContentType,
   normalizeR2Endpoint,
   normalizeR2PublicUrl,
+  sanitizeEnvValue,
   sanitizeUploadKey,
 } from "../lib/r2-url";
 import { normalizeManagedBlobUrl } from "../lib/admin-media";
@@ -13,7 +15,7 @@ import { isAllowedThumbnailSource } from "../lib/works-index";
 
 const R2_PUBLIC = "https://pub-4eb26279b2994d1388bb980fd32e4e01.r2.dev";
 
-test("normalizeR2Endpoint strips trailing slashes and optional bucket suffix", () => {
+test("normalizeR2Endpoint strips trailing slashes, quotes, and optional bucket suffix", () => {
   assert.equal(
     normalizeR2Endpoint("https://acct.r2.cloudflarestorage.com/nonacola3-media/", "nonacola3-media"),
     "https://acct.r2.cloudflarestorage.com",
@@ -21,6 +23,24 @@ test("normalizeR2Endpoint strips trailing slashes and optional bucket suffix", (
   assert.equal(
     normalizeR2Endpoint("https://acct.r2.cloudflarestorage.com/", "nonacola3-media"),
     "https://acct.r2.cloudflarestorage.com",
+  );
+  assert.equal(
+    normalizeR2Endpoint('"acct.r2.cloudflarestorage.com/nonacola3-media"', "nonacola3-media"),
+    "https://acct.r2.cloudflarestorage.com",
+  );
+  assert.equal(sanitizeEnvValue(' "nonacola3-media" '), "nonacola3-media");
+  assert.equal(normalizeR2PublicUrl('"pub-abc.r2.dev/"'), "https://pub-abc.r2.dev");
+});
+
+test("formatStorageError returns safe concise diagnostics", () => {
+  assert.equal(
+    formatStorageError("Failed to load media inventory", new Error("Missing R2 env: R2_ENDPOINT, R2_BUCKET")),
+    "Failed to load media inventory: Missing R2 env: R2_ENDPOINT, R2_BUCKET",
+  );
+  const coded = Object.assign(new Error("Access Denied"), { Code: "AccessDenied" });
+  assert.equal(
+    formatStorageError("Failed to load media inventory", coded),
+    "Failed to load media inventory: AccessDenied — Access Denied",
   );
 });
 

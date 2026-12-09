@@ -14,6 +14,7 @@ import {
   normalizeR2Endpoint,
   normalizeR2PublicUrl,
   R2_CACHE_CONTROL,
+  sanitizeEnvValue,
 } from "@/lib/r2-url";
 
 type R2Config = {
@@ -27,19 +28,23 @@ type R2Config = {
 let cachedClient: { key: string; client: S3Client } | null = null;
 
 export function getR2Config(): R2Config {
-  const bucket = process.env.R2_BUCKET?.trim() ?? "";
-  const rawEndpoint = process.env.R2_ENDPOINT?.trim() ?? "";
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim() ?? "";
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim() ?? "";
+  const bucket = sanitizeEnvValue(process.env.R2_BUCKET);
+  const rawEndpoint = sanitizeEnvValue(process.env.R2_ENDPOINT);
+  const accessKeyId = sanitizeEnvValue(process.env.R2_ACCESS_KEY_ID);
+  const secretAccessKey = sanitizeEnvValue(process.env.R2_SECRET_ACCESS_KEY);
   const rawPublicUrl =
-    process.env.R2_PUBLIC_URL?.trim() ??
-    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() ??
-    "";
+    sanitizeEnvValue(process.env.R2_PUBLIC_URL) ||
+    sanitizeEnvValue(process.env.NEXT_PUBLIC_R2_PUBLIC_URL);
 
-  if (!bucket || !rawEndpoint || !accessKeyId || !secretAccessKey || !rawPublicUrl) {
-    throw new Error(
-      "Missing Cloudflare R2 configuration (R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_URL)",
-    );
+  const missing: string[] = [];
+  if (!rawEndpoint) missing.push("R2_ENDPOINT");
+  if (!bucket) missing.push("R2_BUCKET");
+  if (!accessKeyId) missing.push("R2_ACCESS_KEY_ID");
+  if (!secretAccessKey) missing.push("R2_SECRET_ACCESS_KEY");
+  if (!rawPublicUrl) missing.push("R2_PUBLIC_URL");
+
+  if (missing.length > 0) {
+    throw new Error(`Missing R2 env: ${missing.join(", ")}`);
   }
 
   return {
@@ -59,6 +64,8 @@ function getR2Client(config: R2Config): S3Client {
     region: "auto",
     endpoint: config.endpoint,
     forcePathStyle: true,
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     credentials: {
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,

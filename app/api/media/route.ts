@@ -2,6 +2,7 @@ import { requireAdmin } from "@/lib/api-auth";
 import { findMediaReferences, normalizeManagedBlobUrl } from "@/lib/admin-media";
 import { deleteManagedMedia, loadMediaReferenceSnapshot } from "@/lib/admin-media.server";
 import { fail, success } from "@/lib/api-utils";
+import { formatStorageError } from "@/lib/r2-url";
 import { mediaDeleteSchema } from "@/lib/schemas";
 import { NextResponse } from "next/server";
 
@@ -36,8 +37,9 @@ export async function DELETE(request: Request) {
 
   try {
     await deleteManagedMedia(normalizedUrl);
-  } catch {
-    return fail("Failed to delete media from storage", 502);
+  } catch (error) {
+    console.error("[media] Failed to delete media from storage:", error);
+    return fail(formatStorageError("Failed to delete media from storage", error), 502);
   }
 
   return success();

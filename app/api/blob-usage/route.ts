@@ -5,6 +5,7 @@ import {
   loadMediaReferenceSnapshot,
 } from "@/lib/admin-media.server";
 import { requireAdmin } from "@/lib/api-auth";
+import { formatStorageError } from "@/lib/r2-url";
 
 export async function GET() {
   const authorizationError = await requireAdmin();
@@ -44,10 +45,11 @@ export async function GET() {
         },
       },
     );
-  } catch {
+  } catch (error) {
+    console.error("[blob-usage] Failed to load media inventory:", error);
     return NextResponse.json(
-      { error: "Failed to load media inventory" },
-      { status: 500 },
+      { error: formatStorageError("Failed to load media inventory", error) },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
     );
   }
 }

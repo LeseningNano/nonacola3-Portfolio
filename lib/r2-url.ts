@@ -15,14 +15,51 @@ const ALLOWED_UPLOAD_MIME_TYPES = new Set([
   "video/ogg",
 ]);
 
+export function sanitizeEnvValue(raw: string | undefined): string {
+  const trimmed = raw?.trim() ?? "";
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function ensureHttpsPrefix(value: string): string {
+  if (!value) return "";
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}
+
 export function normalizeR2Endpoint(rawEndpoint: string, bucket: string): string {
-  const trimmed = rawEndpoint.trim().replace(/\/+$/, "");
+  const cleaned = ensureHttpsPrefix(sanitizeEnvValue(rawEndpoint)).replace(/\/+$/, "");
   const suffix = `/${bucket}`;
-  return trimmed.endsWith(suffix) ? trimmed.slice(0, -suffix.length) : trimmed;
+  return cleaned.endsWith(suffix) ? cleaned.slice(0, -suffix.length) : cleaned;
 }
 
 export function normalizeR2PublicUrl(rawUrl: string): string {
-  return rawUrl.trim().replace(/\/+$/, "");
+  return ensureHttpsPrefix(sanitizeEnvValue(rawUrl)).replace(/\/+$/, "");
+}
+
+export function formatStorageError(prefix: string, error: unknown): string {
+  if (!(error instanceof Error)) return prefix;
+  const coded = error as Error & { Code?: unknown; code?: unknown };
+  const code =
+    typeof coded.Code === "string"
+      ? coded.Code
+      : typeof coded.code === "string"
+        ? coded.code
+        : error.name && error.name !== "Error"
+          ? error.name
+          : "";
+  const message = error.message.trim().slice(0, 180);
+  if (code && message && !message.includes(code)) {
+    return `${prefix}: ${code} — ${message}`;
+  }
+  if (message) return `${prefix}: ${message}`;
+  if (code) return `${prefix}: ${code}`;
+  return prefix;
 }
 
 export function buildR2PublicUrl(key: string, publicUrl: string): string {
