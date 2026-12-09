@@ -9,9 +9,11 @@ import {
   filterMediaFiles,
   normalizeManagedBlobUrl,
   reduceMediaLibraryState,
+  sortMediaFiles,
   type ManagedBlob,
   type ManagedBlobListPage,
   type MediaFile,
+  type MediaLibrarySort,
   type MediaReferenceSnapshot,
 } from "../lib/admin-media";
 import { createMediaInventoryRequestController } from "../components/admin/media-library-inventory";
@@ -547,6 +549,34 @@ test("Media library filters by kind, unused state, and filename", () => {
   assert.deepEqual(filterMediaFiles(files, "video", "").map(({ pathname }) => pathname), ["uploads/hero.mp4"]);
   assert.deepEqual(filterMediaFiles(files, "unused", "").map(({ pathname }) => pathname), ["uploads/unused.webp"]);
   assert.deepEqual(filterMediaFiles(files, "all", "UNUSED").map(({ pathname }) => pathname), ["uploads/unused.webp"]);
+});
+
+test("Media library sorts by upload time, size, name, and reference status without mutating input", () => {
+  const files: MediaFile[] = [
+    { ...mediaFile("b-medium.webp", []), size: 2048, sizeMB: "0.00", uploadedAt: "2026-01-02T00:00:00.000Z" },
+    { ...mediaFile("a-large.mp4", [reference("hero")]), size: 5000, sizeMB: "0.00", uploadedAt: "2026-01-01T00:00:00.000Z" },
+    { ...mediaFile("c-small.webp", []), size: 512, sizeMB: "0.00", uploadedAt: "2026-01-03T00:00:00.000Z" },
+  ];
+  const snapshot = files.map((f) => f.pathname);
+
+  const byOrder = (mode: MediaLibrarySort) => sortMediaFiles(files, mode).map((f) => f.pathname);
+  assert.deepEqual(byOrder("newest"), ["uploads/c-small.webp", "uploads/b-medium.webp", "uploads/a-large.mp4"]);
+  assert.deepEqual(byOrder("oldest"), ["uploads/a-large.mp4", "uploads/b-medium.webp", "uploads/c-small.webp"]);
+  assert.deepEqual(byOrder("size-desc"), ["uploads/a-large.mp4", "uploads/b-medium.webp", "uploads/c-small.webp"]);
+  assert.deepEqual(byOrder("size-asc"), ["uploads/c-small.webp", "uploads/b-medium.webp", "uploads/a-large.mp4"]);
+  assert.deepEqual(byOrder("name-asc"), ["uploads/a-large.mp4", "uploads/b-medium.webp", "uploads/c-small.webp"]);
+  assert.deepEqual(byOrder("used-first"), ["uploads/a-large.mp4", "uploads/c-small.webp", "uploads/b-medium.webp"]);
+  assert.deepEqual(files.map((f) => f.pathname), snapshot);
+});
+
+test("blob-usage route includes uploadedAt and disables CDN caching", () => {
+  const routeSource = readFileSync(new URL("../app/api/blob-usage/route.ts", import.meta.url), "utf8");
+  assert.match(routeSource, /uploadedAt:\s*blob\.uploadedAt\.toISOString\(\)/);
+  assert.match(routeSource, /Cache-Control["']?\s*:\s*["']no-store["']/);
+
+  const librarySource = readFileSync(new URL("../components/admin/media-library.tsx", import.meta.url), "utf8");
+  assert.match(librarySource, /sortMediaFiles/);
+  assert.match(librarySource, /aria-label="排序方式"/);
 });
 
 test("failed Media deletion restores the exact visible item", () => {

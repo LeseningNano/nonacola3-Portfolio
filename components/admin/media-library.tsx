@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import { ChevronDown, ImageIcon, Images, Loader2, RefreshCw, SearchX, Trash2, Upload, Video } from "lucide-react";
-import { adminIconActionClass, adminPrimaryActionClass } from "@/components/admin/admin-action-styles";
+import { ArrowUpDown, Check, ChevronDown, ImageIcon, Images, Loader2, RefreshCw, SearchX, Trash2, Upload, Video } from "lucide-react";
+import { adminIconActionClass, adminPrimaryActionClass, adminSecondaryActionClass } from "@/components/admin/admin-action-styles";
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 import { AdminFilterGroup } from "@/components/admin/admin-filter-group";
 import { AdminSearch } from "@/components/admin/admin-search";
@@ -17,9 +17,12 @@ import { useToast } from "@/components/toast";
 import {
   filterMediaFiles,
   reduceMediaLibraryState,
+  sortMediaFiles,
   type MediaFile,
   type MediaLibraryFilter,
+  type MediaLibrarySort,
 } from "@/lib/admin-media";
+import { cn } from "@/lib/utils";
 import { createMediaInventoryRequestController, type InventoryRequest } from "./media-library-inventory";
 
 type Inventory = {
@@ -31,6 +34,15 @@ type Inventory = {
 
 const fallbackError = "操作失败，请稍后重试。";
 
+const mediaSortOptions: Array<{ value: MediaLibrarySort; label: string }> = [
+  { value: "newest", label: "最新上传" },
+  { value: "oldest", label: "最早上传" },
+  { value: "size-desc", label: "体积从大到小" },
+  { value: "size-asc", label: "体积从小到大" },
+  { value: "name-asc", label: "名称 A–Z" },
+  { value: "used-first", label: "使用中优先" },
+];
+
 export function MediaLibrary() {
   const { error: toastError, success: toastSuccess } = useToast();
   const [state, dispatch] = useReducer(reduceMediaLibraryState, {
@@ -41,6 +53,7 @@ export function MediaLibrary() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [filter, setFilter] = useState<MediaLibraryFilter>("all");
+  const [sort, setSort] = useState<MediaLibrarySort>("newest");
   const [query, setQuery] = useState("");
   const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setLoading));
 
@@ -78,8 +91,8 @@ export function MediaLibrary() {
   }, [invalidateInventoryRequests, loadInventory]);
 
   const visibleFiles = useMemo(
-    () => filterMediaFiles(state.files, filter, query),
-    [filter, query, state.files],
+    () => sortMediaFiles(filterMediaFiles(state.files, filter, query), sort),
+    [filter, query, sort, state.files],
   );
 
   async function deleteFile(file: MediaFile) {
@@ -177,16 +190,40 @@ export function MediaLibrary() {
         )}
         search={<AdminSearch id="media-search" label="按文件名搜索" placeholder="按文件名搜索" value={query} onChange={setQuery} />}
         actions={(
-          <button
-            type="button"
-            aria-label="刷新列表"
-            title="刷新列表"
-            onClick={() => void loadInventory()}
-            disabled={Boolean(state.deletingUrl) || loading}
-            className={adminIconActionClass}
-          >
-            <RefreshCw aria-hidden="true" className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
-          </button>
+          <>
+            <Menu>
+              <MenuTrigger
+                aria-label="排序方式"
+                title="排序方式"
+                disabled={Boolean(state.deletingUrl) || loading}
+                className={adminSecondaryActionClass}
+              >
+                <ArrowUpDown aria-hidden="true" />
+                <span>{mediaSortOptions.find((option) => option.value === sort)?.label ?? "最新上传"}</span>
+              </MenuTrigger>
+              <MenuContent>
+                {mediaSortOptions.map((option) => (
+                  <MenuItem key={option.value} onClick={() => setSort(option.value)}>
+                    <Check
+                      aria-hidden="true"
+                      className={cn("size-3.5 text-admin-accent", sort === option.value ? "opacity-100" : "opacity-0")}
+                    />
+                    {option.label}
+                  </MenuItem>
+                ))}
+              </MenuContent>
+            </Menu>
+            <button
+              type="button"
+              aria-label="刷新列表"
+              title="刷新列表"
+              onClick={() => void loadInventory()}
+              disabled={Boolean(state.deletingUrl) || loading}
+              className={adminIconActionClass}
+            >
+              <RefreshCw aria-hidden="true" className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
+            </button>
+          </>
         )}
       />
 

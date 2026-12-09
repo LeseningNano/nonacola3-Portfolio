@@ -27,15 +27,23 @@ export async function GET() {
       pathname: blob.pathname,
       size: blob.size || 0,
       sizeMB: ((blob.size || 0) / (1024 * 1024)).toFixed(2),
+      uploadedAt: blob.uploadedAt.toISOString(),
       references: referenceIndex[blob.url] ?? [],
     }));
 
-    return NextResponse.json({
-      count,
-      totalSize,
-      totalSizeMB: (totalSize / (1024 * 1024)).toFixed(2),
-      files,
-    });
+    return NextResponse.json(
+      {
+        count,
+        totalSize,
+        totalSizeMB: (totalSize / (1024 * 1024)).toFixed(2),
+        files,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      },
+    );
   } catch {
     return NextResponse.json(
       { error: "Failed to load media inventory" },

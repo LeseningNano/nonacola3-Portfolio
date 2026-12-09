@@ -29,10 +29,18 @@ export type MediaFile = {
   pathname: string;
   size: number;
   sizeMB: string;
+  uploadedAt?: string;
   references: MediaReference[];
 };
 
 export type MediaLibraryFilter = "all" | "image" | "video" | "unused";
+export type MediaLibrarySort =
+  | "newest"
+  | "oldest"
+  | "size-desc"
+  | "size-asc"
+  | "name-asc"
+  | "used-first";
 
 export type MediaLibraryState = {
   files: MediaFile[];
@@ -264,6 +272,44 @@ export function filterMediaFiles(
     if (normalizedQuery && !file.pathname.toLocaleLowerCase().includes(normalizedQuery)) return false;
     if (filter === "unused") return file.references.length === 0;
     return filter === "all" || mediaKind(file.pathname) === filter;
+  });
+}
+
+function uploadedTimestamp(file: MediaFile): number {
+  if (!file.uploadedAt) return 0;
+  const parsed = Date.parse(file.uploadedAt);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function comparePathname(a: MediaFile, b: MediaFile): number {
+  return a.pathname.localeCompare(b.pathname, undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+export function sortMediaFiles(
+  files: MediaFile[],
+  sort: MediaLibrarySort,
+): MediaFile[] {
+  return [...files].sort((a, b) => {
+    switch (sort) {
+      case "newest":
+        return uploadedTimestamp(b) - uploadedTimestamp(a) || comparePathname(a, b);
+      case "oldest":
+        return uploadedTimestamp(a) - uploadedTimestamp(b) || comparePathname(a, b);
+      case "size-desc":
+        return b.size - a.size || comparePathname(a, b);
+      case "size-asc":
+        return a.size - b.size || comparePathname(a, b);
+      case "name-asc":
+        return comparePathname(a, b);
+      case "used-first": {
+        const usedDiff = Number(b.references.length > 0) - Number(a.references.length > 0);
+        if (usedDiff !== 0) return usedDiff;
+        return uploadedTimestamp(b) - uploadedTimestamp(a) || comparePathname(a, b);
+      }
+    }
   });
 }
 
