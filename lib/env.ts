@@ -8,6 +8,12 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().min(1).optional(),
   NEXTAUTH_SECRET: z.string().min(1).optional(),
   BLOB_READ_WRITE_TOKEN: z.string().min(1).optional(),
+  R2_ENDPOINT: z.string().url().optional(),
+  R2_BUCKET: z.string().min(1).optional(),
+  R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+  R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  R2_PUBLIC_URL: z.string().url().optional(),
+  NEXT_PUBLIC_R2_PUBLIC_URL: z.string().url().optional(),
 });
 
 // parse 不抛错，允许缺值（开发期可能未配 BLOB）；取用时各自判空。

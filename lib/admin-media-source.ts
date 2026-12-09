@@ -3,7 +3,20 @@ export type MediaSource = { kind: MediaSourceKind; name: string; detail: string 
 
 const IMAGE_EXTENSION = /\.(jpe?g|png|webp|gif|avif|svg)$/i;
 const VIDEO_EXTENSION = /\.(mp4|webm|mov|avi|m4v|ogv)$/i;
-const LIBRARY_HOST_SUFFIX = ".blob.vercel-storage.com";
+const LIBRARY_HOST_SUFFIXES = [".blob.vercel-storage.com", ".r2.dev"];
+
+function isLibraryHost(host: string): boolean {
+  const configured = process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? process.env.R2_PUBLIC_URL;
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === "https:" && host === parsed.hostname.toLowerCase()) return true;
+    } catch {
+      // ignore invalid env
+    }
+  }
+  return LIBRARY_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix) && host.length > suffix.length);
+}
 
 function lastSegment(pathname: string): string {
   const segment = pathname.split("/").filter(Boolean).pop() ?? pathname;
@@ -36,7 +49,7 @@ export function describeMediaSource(value: string): MediaSource {
 
   const host = url.hostname.toLowerCase();
 
-  if (host.endsWith(LIBRARY_HOST_SUFFIX)) {
+  if (isLibraryHost(host)) {
     const name = lastSegment(url.pathname);
     const kind = VIDEO_EXTENSION.test(name) ? "library-video" : IMAGE_EXTENSION.test(name) ? "library-image" : "library-file";
     return { kind, name, detail: "媒体库" };

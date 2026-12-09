@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { getPublishedPosts, getVideos } from "@/lib/data";
 import { SITE_URL } from "@/lib/metadata";
 
-export const revalidate = 300;
+export const revalidate = 86400;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [

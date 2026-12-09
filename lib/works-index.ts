@@ -58,14 +58,29 @@ export function normalizeShowreelType(
   return value === "upload" ? "upload" : "url";
 }
 
-const THUMBNAIL_BLOB_HOST = "kq4mwotlyfyzycmp.public.blob.vercel-storage.com";
+const ALLOWED_THUMBNAIL_HOSTS = new Set([
+  "kq4mwotlyfyzycmp.public.blob.vercel-storage.com",
+  "pub-4eb26279b2994d1388bb980fd32e4e01.r2.dev",
+]);
+
+function isConfiguredR2Host(hostname: string): boolean {
+  const raw = process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? process.env.R2_PUBLIC_URL;
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" && parsed.hostname.toLowerCase() === hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+}
 
 export function isAllowedThumbnailSource(value: string): boolean {
   try {
     const url = new URL(value);
+    const host = url.hostname.toLowerCase();
     return (
       url.protocol === "https:" &&
-      url.hostname === THUMBNAIL_BLOB_HOST &&
+      (ALLOWED_THUMBNAIL_HOSTS.has(host) || isConfiguredR2Host(host)) &&
       url.username === "" &&
       url.password === "" &&
       url.port === ""

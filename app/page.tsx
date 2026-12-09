@@ -8,7 +8,7 @@ import { resolveSiteNotice } from "@/lib/site-notice";
 import type { PostItem } from "@/lib/types";
 
 export const dynamic = "force-static";
-export const revalidate = 300;
+export const revalidate = 86400;
 
 export default async function Home() {
   const [heroRecord, videos, posts, showreelRecord, noticeRecord] = await Promise.all([

@@ -49,7 +49,7 @@ export type MediaLibraryEvent =
   | { type: "delete-conflict"; message: string; references: MediaReference[] }
   | { type: "replace-files"; files: MediaFile[] };
 
-type ManagedBlob = {
+export type ManagedBlob = {
   url: string;
   downloadUrl: string;
   pathname: string;
@@ -58,20 +58,40 @@ type ManagedBlob = {
   etag: string;
 };
 
-type ManagedBlobListPage = {
+export type ManagedBlobListPage = {
   blobs: ManagedBlob[];
   cursor?: string;
   hasMore: boolean;
 };
 
-type ManagedBlobList = (options?: {
+export type ManagedBlobList = (options?: {
   cursor?: string;
   limit?: number;
 }) => Promise<ManagedBlobListPage>;
 
-const managedBlobHostSuffix = ".public.blob.vercel-storage.com";
+const managedHostSuffixes = [".public.blob.vercel-storage.com", ".r2.dev"];
 const imageExtensions = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif", "svg"]);
 const videoExtensions = new Set(["mp4", "webm", "mov", "avi", "m4v", "ogv"]);
+
+function getConfiguredMediaHost(): string | null {
+  const raw = process.env.NEXT_PUBLIC_R2_PUBLIC_URL ?? process.env.R2_PUBLIC_URL;
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" ? parsed.hostname.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isManagedMediaHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  const configured = getConfiguredMediaHost();
+  if (configured && host === configured) return true;
+  return managedHostSuffixes.some(
+    (suffix) => host.endsWith(suffix) && host.length > suffix.length,
+  );
+}
 
 type HtmlNode = {
   attrs?: Array<{ name: string; value: string }>;
@@ -104,7 +124,7 @@ export function normalizeManagedBlobUrl(value: unknown): string | null {
       url.protocol !== "https:"
       || url.username !== ""
       || url.password !== ""
-      || !url.hostname.endsWith(managedBlobHostSuffix)
+      || !isManagedMediaHost(url.hostname)
     ) {
       return null;
     }

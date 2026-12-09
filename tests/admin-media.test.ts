@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import type { ListBlobResult, ListBlobResultBlob } from "@vercel/blob";
 import {
   buildMediaReferenceIndex,
   collectAllManagedBlobs,
@@ -10,6 +9,8 @@ import {
   filterMediaFiles,
   normalizeManagedBlobUrl,
   reduceMediaLibraryState,
+  type ManagedBlob,
+  type ManagedBlobListPage,
   type MediaFile,
   type MediaReferenceSnapshot,
 } from "../lib/admin-media";
@@ -23,7 +24,7 @@ function listedBlob(
   pathname: string,
   size: number,
   uploadedAt: string,
-): ListBlobResultBlob {
+): ManagedBlob {
   return {
     url,
     downloadUrl: `${url}?download=1`,
@@ -487,7 +488,7 @@ test("reference index keeps an explicit empty list for unused files", () => {
 
 test("Blob listing follows cursors until hasMore is false", async () => {
   const calls: Array<{ cursor: string | undefined; limit: number | undefined }> = [];
-  const pages: ListBlobResult[] = [
+  const pages: ManagedBlobListPage[] = [
     {
       blobs: [listedBlob(blob, "uploads/hero.mp4", 10, "2026-01-01")],
       cursor: "next",
@@ -526,11 +527,11 @@ test("media deletion schema requires a valid URL and strips unknown fields", () 
 
 test("media deletion route authorizes, validates, and freshly rechecks before Blob deletion", () => {
   const source = readFileSync(new URL("../app/api/media/route.ts", import.meta.url), "utf8");
-  const authorization = source.indexOf("requireAdmin");
-  const normalization = source.indexOf("normalizeManagedBlobUrl");
-  const snapshot = source.indexOf("loadMediaReferenceSnapshot");
-  const references = source.indexOf("findMediaReferences");
-  const deletion = source.indexOf("del(");
+  const authorization = source.indexOf("requireAdmin(");
+  const normalization = source.indexOf("normalizeManagedBlobUrl(");
+  const snapshot = source.indexOf("loadMediaReferenceSnapshot(");
+  const references = source.indexOf("findMediaReferences(");
+  const deletion = source.indexOf("deleteManagedMedia(");
 
   assert.ok(authorization >= 0 && authorization < normalization);
   assert.ok(normalization < snapshot);

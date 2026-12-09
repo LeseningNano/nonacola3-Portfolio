@@ -8,7 +8,9 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "i0.hdslb.com" },
       { protocol: "https", hostname: "i1.hdslb.com" },
       { protocol: "https", hostname: "i2.hdslb.com" },
-      // Vercel Blob
+      // Cloudflare R2
+      { protocol: "https", hostname: "*.r2.dev" },
+      // Vercel Blob (legacy)
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
     ],
   },

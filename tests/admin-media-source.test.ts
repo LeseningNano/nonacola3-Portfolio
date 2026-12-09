@@ -12,6 +12,7 @@ test("empty and whitespace values are unset", () => {
 
 test("library files are recognised by host and extension, keeping the readable filename", () => {
   assert.deepEqual(describeMediaSource(`${blob}/work-image-1788-numb.webp`), { kind: "library-image", name: "work-image-1788-numb.webp", detail: "媒体库" });
+  assert.deepEqual(describeMediaSource("https://pub-4eb26279b2994d1388bb980fd32e4e01.r2.dev/uploads/hero-720p.mp4"), { kind: "library-video", name: "hero-720p.mp4", detail: "媒体库" });
   assert.equal(describeMediaSource(`${blob}/hero-720p.mp4?download=1`).kind, "library-video");
   assert.equal(describeMediaSource(`${blob}/hero-720p.mp4?download=1`).name, "hero-720p.mp4");
   assert.equal(describeMediaSource(`${blob}/notes.pdf`).kind, "library-file");

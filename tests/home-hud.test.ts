@@ -264,7 +264,7 @@ test("/ is the static HUD homepage without noindex and passes only slim props to
   assert.ok(existsSync(path), "/ page is missing");
   const source = readFileSync(path, "utf8");
   assert.match(source, /export const dynamic = "force-static";/);
-  assert.match(source, /export const revalidate = 300;/);
+  assert.match(source, /export const revalidate = 86400;/);
   assert.doesNotMatch(source, /robots:\s*\{\s*index:\s*false/);
   assert.match(source, /const worksCount = videos\.length;/);
   assert.match(source, /const latestWorks = buildHudLatestWorks\(videos\);/);

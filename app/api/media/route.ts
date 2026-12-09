@@ -1,10 +1,8 @@
 import { requireAdmin } from "@/lib/api-auth";
-import { normalizeManagedBlobUrl } from "@/lib/admin-media";
-import { loadMediaReferenceSnapshot } from "@/lib/admin-media.server";
-import { findMediaReferences } from "@/lib/admin-media";
+import { findMediaReferences, normalizeManagedBlobUrl } from "@/lib/admin-media";
+import { deleteManagedMedia, loadMediaReferenceSnapshot } from "@/lib/admin-media.server";
 import { fail, success } from "@/lib/api-utils";
 import { mediaDeleteSchema } from "@/lib/schemas";
-import { del } from "@vercel/blob";
 import { NextResponse } from "next/server";
 
 export async function DELETE(request: Request) {
@@ -24,7 +22,7 @@ export async function DELETE(request: Request) {
   }
 
   const normalizedUrl = normalizeManagedBlobUrl(parsed.data.url);
-  if (!normalizedUrl) return fail("URL is not a managed Vercel Blob URL", 422);
+  if (!normalizedUrl) return fail("URL is not a managed media URL", 422);
 
   let snapshot;
   try {
@@ -37,9 +35,9 @@ export async function DELETE(request: Request) {
   if (references.length > 0) return NextResponse.json({ error: "Media is still referenced", references }, { status: 409 });
 
   try {
-    await del(normalizedUrl);
+    await deleteManagedMedia(normalizedUrl);
   } catch {
-    return fail("Failed to delete media from Blob storage", 502);
+    return fail("Failed to delete media from storage", 502);
   }
 
   return success();

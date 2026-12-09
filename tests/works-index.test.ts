@@ -190,7 +190,7 @@ test("works intro signals completion immediately for reduced motion or after the
 test("works page keeps static data loading and scopes the language provider", () => {
   const source = readFileSync(new URL("../app/works/page.tsx", import.meta.url), "utf8");
   assert.match(source, /dynamic = "force-static"/);
-  assert.match(source, /revalidate = 300/);
+  assert.match(source, /revalidate = 86400/);
   assert.match(source, /<WorksLanguageProvider>/);
   assert.match(source, /<WorksIntro\s+headerAction=\{\s*<div className="shrink-0" data-works-language-toggle="">\s*<WorksLanguageToggle\s*\/>\s*<\/div>\s*\}/);
   assert.match(source, /md:pt-24/);

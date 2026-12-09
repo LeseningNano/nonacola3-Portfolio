@@ -8,14 +8,14 @@ import { createHeroPosterUpdate, resolveHeroMedia } from "@/lib/hero";
 import { heroMutateSchema } from "@/lib/schemas";
 
 export const dynamic = "force-static";
-export const revalidate = 300;
+export const revalidate = 86400;
 
 export async function GET() {
   const hero = resolveHeroMedia(await getHero());
   const response = ok(hero);
   response.headers.set(
     "Cache-Control",
-    "public, s-maxage=300, stale-while-revalidate=60"
+    "public, s-maxage=86400, stale-while-revalidate=3600"
   );
   return response;
 }
@@ -38,6 +38,7 @@ export async function PUT(req: NextRequest) {
   });
 
   revalidateTag("hero", { expire: 0 });
+  revalidatePath("/");
   revalidatePath("/api/hero");
   return success();
 }

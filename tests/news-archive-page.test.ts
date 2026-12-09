@@ -12,7 +12,7 @@ test("news archive loads published posts into the complete shared timeline", () 
   assert.match(page, /<Footer \/>/);
   assert.match(page, /<ScrollMemory page="news" \/>/);
   assert.match(page, /export const dynamic = "force-static"/);
-  assert.match(page, /export const revalidate = 300/);
+  assert.match(page, /export const revalidate = 86400/);
 });
 
 test("news archive provides sharing metadata and a sitemap entry", () => {

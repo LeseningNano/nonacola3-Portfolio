@@ -58,5 +58,6 @@ test("admin upload sends the prepared file and uses its extension for the Blob p
   const source = readFileSync(new URL("../components/admin/media-picker.tsx", import.meta.url), "utf8");
   assert.match(source, /const uploadFile = await prepareMediaUploadFile\(file, kind\)/);
   assert.match(source, /const safeName = uploadFile\.name/);
-  assert.match(source, /await upload\(pathname, uploadFile/);
+  assert.match(source, /body:\s*JSON\.stringify\(\{\s*pathname,\s*contentType,\s*size:\s*uploadFile\.size\s*\}\)/);
+  assert.match(source, /await putFileWithProgress\(\s*signed\.uploadUrl,\s*uploadFile,/);
 });

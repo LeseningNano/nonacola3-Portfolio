@@ -1,8 +1,12 @@
 import "server-only";
 
-import { list, type ListBlobResultBlob } from "@vercel/blob";
-import { collectAllManagedBlobs, type MediaReferenceSnapshot } from "@/lib/admin-media";
+import {
+  collectAllManagedBlobs,
+  type ManagedBlob,
+  type MediaReferenceSnapshot,
+} from "@/lib/admin-media";
 import { db } from "@/lib/db";
+import { deleteR2ObjectByUrl, listR2ObjectsPage } from "@/lib/r2.server";
 
 export async function loadMediaReferenceSnapshot(): Promise<MediaReferenceSnapshot> {
   const [hero, showreel, videos, posts] = await Promise.all([
@@ -27,6 +31,10 @@ export async function loadMediaReferenceSnapshot(): Promise<MediaReferenceSnapsh
   return { hero, showreel, videos, posts };
 }
 
-export async function listAllManagedBlobs(): Promise<ListBlobResultBlob[]> {
-  return collectAllManagedBlobs(list);
+export async function listAllManagedBlobs(): Promise<ManagedBlob[]> {
+  return collectAllManagedBlobs(listR2ObjectsPage);
+}
+
+export async function deleteManagedMedia(url: string): Promise<void> {
+  await deleteR2ObjectByUrl(url);
 }

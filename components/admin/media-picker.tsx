@@ -65,6 +65,36 @@ function defaultAccept(kind: MediaKind, accept?: string) {
   return accept ?? (kind === "image" ? IMAGE_MIME_TYPES.join(",") : "video/*");
 }
 
+function putFileWithProgress(
+  uploadUrl: string,
+  file: File,
+  headers: Record<string, string>,
+  onProgress: (percentage: number) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", uploadUrl);
+    for (const [header, value] of Object.entries(headers)) {
+      xhr.setRequestHeader(header, value);
+    }
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve();
+      } else {
+        reject(new Error(`上传失败（HTTP ${xhr.status}）`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("上传中断，请检查网络或 R2 CORS 配置"));
+    xhr.onabort = () => reject(new Error("上传已取消"));
+    xhr.send(file);
+  });
+}
+
 export async function uploadMediaFile(file: File, kind: MediaKind, acceptedTypes: string | undefined, onProgress: (percentage: number) => void): Promise<string> {
   const validMime = kind === "image" ? IMAGE_MIME_TYPES.includes(file.type) : file.type.startsWith("video/");
   const allowedByCaller = !acceptedTypes || acceptedTypes.split(",").map((type) => type.trim()).includes(file.type);
@@ -75,15 +105,32 @@ export async function uploadMediaFile(file: File, kind: MediaKind, acceptedTypes
   const uploadFile = await prepareMediaUploadFile(file, kind);
   const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
   const pathname = `uploads/work-${kind}-${Date.now()}-${safeName}`;
-  const { upload } = await import("@vercel/blob/client");
-  const blob = await upload(pathname, uploadFile, {
-    access: "public",
-    handleUploadUrl: "/api/blob-token",
-    onUploadProgress: ({ percentage }) => onProgress(Math.round(percentage)),
+  const contentType = uploadFile.type || (kind === "image" ? "image/webp" : "video/mp4");
+
+  const tokenRes = await fetch("/api/blob-token", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pathname, contentType, size: uploadFile.size }),
   });
-  if (!blob.url) throw new Error("上传完成但未返回文件地址");
+  if (!tokenRes.ok) {
+    const payload = (await tokenRes.json().catch(() => ({}))) as { error?: string };
+    throw new Error(payload.error || "无法获取上传地址");
+  }
+  const signed = (await tokenRes.json()) as {
+    uploadUrl?: string;
+    url?: string;
+    headers?: Record<string, string>;
+  };
+  if (!signed.uploadUrl || !signed.url) throw new Error("上传签名返回不完整");
+
+  await putFileWithProgress(
+    signed.uploadUrl,
+    uploadFile,
+    signed.headers ?? { "Content-Type": contentType },
+    onProgress,
+  );
   onProgress(100);
-  return blob.url;
+  return signed.url;
 }
 
 export type MediaUploadOptions = {

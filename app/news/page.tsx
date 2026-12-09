@@ -9,7 +9,7 @@ import { DEFAULT_OG_IMAGE, SITE_NAME } from "@/lib/metadata";
 import type { PostItem } from "@/lib/types";
 
 export const dynamic = "force-static";
-export const revalidate = 300;
+export const revalidate = 86400;
 
 const description = "nonacola3 的全部文章与最新动态。";
 
