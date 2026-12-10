@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownUp, Check, ExternalLink, Film, MoreHorizontal, Plus, SearchX, Trash2, X } from "lucide-react";
 import { adminIconActionClass, adminPrimaryActionClass, adminSecondaryActionClass } from "@/components/admin/admin-action-styles";
-import { ADMIN_MORPH_TRANSITION, ADMIN_SPRING, ADMIN_SPRING_LAYOUT } from "@/components/admin/admin-motion";
+import { ADMIN_MORPH_TRANSITION, ADMIN_SPRING_LAYOUT } from "@/components/admin/admin-motion";
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 import { AdminFilterGroup } from "@/components/admin/admin-filter-group";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
@@ -112,126 +112,135 @@ export function WorksList({ initialWorks }: { initialWorks: Video[] }) {
           action={<Button type="button" variant="outline" size="sm" onClick={clearFilters}>清除筛选</Button>}
         />
       ) : (
-        <ul className="space-y-1">
-          <AnimatePresence mode="popLayout" initial={false}>
-            {visibleWorks.map((work) => {
-              const meta = [work.category, work.role, work.tools].filter(Boolean).join(" · ");
-              const isDeleting = deletingId === work.id;
-              const isConfirming = confirmDeleteId === work.id;
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.ul
+            key={featuredOnly ? "featured" : "all"}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={ADMIN_MORPH_TRANSITION}
+            className="relative space-y-1"
+          >
+            <AnimatePresence initial={false}>
+              {visibleWorks.map((work) => {
+                const meta = [work.category, work.role, work.tools].filter(Boolean).join(" · ");
+                const isDeleting = deletingId === work.id;
+                const isConfirming = confirmDeleteId === work.id;
 
-              return (
-                <motion.li
-                  key={work.id}
-                  layout
-                  initial={{ opacity: 0, y: 6, filter: "blur(3px)" }}
-                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                  exit={{ opacity: 0, scale: 0.98, filter: "blur(3px)" }}
-                  transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
-                  data-admin-work-row
-                  className={cn(
-                    "group grid min-w-0 grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm p-2 transition-colors hover:bg-admin-raised sm:grid-cols-[7rem_minmax(0,1fr)_auto] lg:grid-cols-[7rem_minmax(0,1fr)_5.5rem_6.5rem_auto] lg:gap-x-4",
-                    isConfirming && "bg-admin-danger/6 ring-1 ring-admin-danger/25",
-                  )}
-                >
-                  <Link
-                    href={`/dashboard/works/${work.id}/edit`}
-                    aria-label={`编辑 ${work.title}`}
-                    tabIndex={-1}
-                    className="row-span-2 block aspect-video w-[6rem] overflow-hidden rounded-[3px] bg-admin-raised sm:w-[7rem] lg:row-span-1"
+                return (
+                  <motion.li
+                    key={work.id}
+                    layout="position"
+                    initial={false}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0, overflow: "hidden" }}
+                    transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
+                    data-admin-work-row
+                    className={cn(
+                      "group grid min-w-0 grid-cols-[6rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-sm p-2 transition-colors hover:bg-admin-raised sm:grid-cols-[7rem_minmax(0,1fr)_auto] lg:grid-cols-[7rem_minmax(0,1fr)_5.5rem_6.5rem_auto] lg:gap-x-4",
+                      isConfirming && "bg-admin-danger/6 ring-1 ring-admin-danger/25",
+                    )}
                   >
-                    {work.thumbnail
-                      ? <img src={work.thumbnail} alt="" className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
-                      : <span className="grid size-full place-items-center"><Film aria-hidden="true" className="size-5 text-admin-fg-3" /></span>}
-                  </Link>
-                  <Link
-                    href={`/dashboard/works/${work.id}/edit`}
-                    className="col-start-2 row-start-1 min-w-0 self-end rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto lg:self-center"
-                  >
-                    <span className="block truncate text-sm text-admin-fg">{work.title}</span>
-                    {meta ? <span className="mt-1 block truncate font-admin-mono text-xs text-admin-fg-3">{meta}</span> : null}
-                  </Link>
-                  <div className="col-start-2 row-start-2 self-start lg:col-auto lg:row-auto lg:self-center">
-                    <AdminStatus tone={work.featured ? "featured" : "ordinary"}>{work.featured ? "精选" : "普通"}</AdminStatus>
-                  </div>
-                  <time className="hidden font-admin-mono text-xs text-admin-fg-3 lg:block" dateTime={work.updatedAt} title="最后更新">
-                    {formatAdminDate(work.updatedAt)}
-                  </time>
-                  <div className="col-start-3 row-span-2 row-start-1 flex items-center justify-end gap-0.5 lg:col-auto lg:row-span-1 lg:row-auto">
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      {isConfirming ? (
-                        <motion.div
-                          key="confirm"
-                          initial={{ opacity: 0, scale: 0.92, filter: "blur(3px)" }}
-                          animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-                          exit={{ opacity: 0, scale: 0.92, filter: "blur(3px)" }}
-                          transition={ADMIN_SPRING}
-                          className="inline-flex items-center gap-1"
-                        >
-                          <button
-                            type="button"
-                            disabled={isDeleting}
-                            aria-label={`确认删除 ${work.title}`}
-                            onClick={() => void deleteWork(work.id)}
-                            className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2.5 text-xs font-medium text-white transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:opacity-50"
+                    <Link
+                      href={`/dashboard/works/${work.id}/edit`}
+                      aria-label={`编辑 ${work.title}`}
+                      tabIndex={-1}
+                      className="row-span-2 block aspect-video w-[6rem] overflow-hidden rounded-[3px] bg-admin-raised sm:w-[7rem] lg:row-span-1"
+                    >
+                      {work.thumbnail
+                        ? <img src={work.thumbnail} alt="" className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+                        : <span className="grid size-full place-items-center"><Film aria-hidden="true" className="size-5 text-admin-fg-3" /></span>}
+                    </Link>
+                    <Link
+                      href={`/dashboard/works/${work.id}/edit`}
+                      className="col-start-2 row-start-1 min-w-0 self-end rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto lg:self-center"
+                    >
+                      <span className="block truncate text-sm text-admin-fg">{work.title}</span>
+                      {meta ? <span className="mt-1 block truncate font-admin-mono text-xs text-admin-fg-3">{meta}</span> : null}
+                    </Link>
+                    <div className="col-start-2 row-start-2 self-start lg:col-auto lg:row-auto lg:self-center">
+                      <AdminStatus tone={work.featured ? "featured" : "ordinary"}>{work.featured ? "精选" : "普通"}</AdminStatus>
+                    </div>
+                    <time className="hidden font-admin-mono text-xs text-admin-fg-3 lg:block" dateTime={work.updatedAt} title="最后更新">
+                      {formatAdminDate(work.updatedAt)}
+                    </time>
+                    <div className="col-start-3 row-span-2 row-start-1 flex items-center justify-end gap-0.5 lg:col-auto lg:row-span-1 lg:row-auto">
+                      <AnimatePresence mode="wait" initial={false}>
+                        {isConfirming ? (
+                          <motion.div
+                            key="confirm"
+                            initial={{ opacity: 0, scale: 0.94 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.94 }}
+                            transition={ADMIN_MORPH_TRANSITION}
+                            className="inline-flex items-center gap-1"
                           >
-                            <Check aria-hidden="true" className="size-3" />
-                            确认删除
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="取消删除"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className={adminIconActionClass}
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              aria-label={`确认删除 ${work.title}`}
+                              onClick={() => void deleteWork(work.id)}
+                              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2.5 text-xs font-medium text-white transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:opacity-50"
+                            >
+                              <Check aria-hidden="true" className="size-3" />
+                              确认删除
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="取消删除"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className={adminIconActionClass}
+                            >
+                              <X aria-hidden="true" />
+                            </button>
+                          </motion.div>
+                        ) : (
+                          <motion.div
+                            key="actions"
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={ADMIN_MORPH_TRANSITION}
+                            className="flex items-center gap-0.5"
                           >
-                            <X aria-hidden="true" />
-                          </button>
-                        </motion.div>
-                      ) : (
-                        <motion.div
-                          key="actions"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          transition={ADMIN_MORPH_TRANSITION}
-                          className="flex items-center gap-0.5"
-                        >
-                          <Link
-                            href={`/works/${work.id}`}
-                            target="_blank"
-                            aria-label={`预览 ${work.title}`}
-                            title="在新窗口预览"
-                            className={cn(adminIconActionClass, "hidden sm:inline-flex")}
-                          >
-                            <ExternalLink aria-hidden="true" />
-                          </Link>
-                          <Menu>
-                            <MenuTrigger aria-label={`${work.title} 的更多操作`} disabled={isDeleting} className={adminIconActionClass}>
-                              <MoreHorizontal aria-hidden="true" />
-                            </MenuTrigger>
-                            <MenuContent>
-                              <MenuLinkItem href={`/works/${work.id}`} target="_blank" className="sm:hidden">
-                                <ExternalLink aria-hidden="true" className="size-3.5" />在新窗口预览
-                              </MenuLinkItem>
-                              <MenuSeparator className="sm:hidden" />
-                              <MenuItem
-                                disabled={isDeleting}
-                                onClick={() => setConfirmDeleteId(work.id)}
-                                className="text-admin-danger data-[highlighted]:bg-admin-danger/10 data-[highlighted]:text-admin-danger"
-                              >
-                                <Trash2 aria-hidden="true" className="size-3.5" />
-                                {isDeleting ? "删除中…" : "删除作品"}
-                              </MenuItem>
-                            </MenuContent>
-                          </Menu>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                </motion.li>
-              );
-            })}
-          </AnimatePresence>
-        </ul>
+                            <Link
+                              href={`/works/${work.id}`}
+                              target="_blank"
+                              aria-label={`预览 ${work.title}`}
+                              title="在新窗口预览"
+                              className={cn(adminIconActionClass, "hidden sm:inline-flex")}
+                            >
+                              <ExternalLink aria-hidden="true" />
+                            </Link>
+                            <Menu>
+                              <MenuTrigger aria-label={`${work.title} 的更多操作`} disabled={isDeleting} className={adminIconActionClass}>
+                                <MoreHorizontal aria-hidden="true" />
+                              </MenuTrigger>
+                              <MenuContent>
+                                <MenuLinkItem href={`/works/${work.id}`} target="_blank" className="sm:hidden">
+                                  <ExternalLink aria-hidden="true" className="size-3.5" />在新窗口预览
+                                </MenuLinkItem>
+                                <MenuSeparator className="sm:hidden" />
+                                <MenuItem
+                                  disabled={isDeleting}
+                                  onClick={() => setConfirmDeleteId(work.id)}
+                                  className="text-admin-danger data-[highlighted]:bg-admin-danger/10 data-[highlighted]:text-admin-danger"
+                                >
+                                  <Trash2 aria-hidden="true" className="size-3.5" />
+                                  {isDeleting ? "删除中…" : "删除作品"}
+                                </MenuItem>
+                              </MenuContent>
+                            </Menu>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </motion.li>
+                );
+              })}
+            </AnimatePresence>
+          </motion.ul>
+        </AnimatePresence>
       )}
     </div>
   );

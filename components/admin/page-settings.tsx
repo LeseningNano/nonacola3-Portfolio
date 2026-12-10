@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 import { useCallback, useReducer, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Loader2, Save, Undo2 } from "lucide-react";
+import { ADMIN_MORPH_TRANSITION } from "@/components/admin/admin-motion";
 import { useAdminNavigationGuard } from "@/components/admin/admin-shell";
 import { AdminFilterGroup } from "@/components/admin/admin-filter-group";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
@@ -242,46 +244,63 @@ function ShowreelSettingsGroup({
       )}
       footer={<SaveBar state={state} pending={countPending(state)} label="保存 Showreel" onSave={onSave} />}
     >
-      {value.videoType === "url" ? (
-        <>
-          <MediaField
-            id="showreel-url"
-            label="Showreel 影片"
-            kind="video"
-            allowEmbed
-            size="large"
-            value={value.url}
-            onChange={(url) => onChange({ url })}
-            disabled={disabled}
-            badge={pending?.badge}
-            description={pending?.description}
-            actions={(
-              <>
-                {value.url ? (
-                  <Button type="button" size="sm" variant="ghost" aria-expanded={previewing} onClick={() => setPreviewing((current) => !current)}>
-                    {previewing ? "收起预览" : "预览播放"}
-                  </Button>
-                ) : null}
-                {pending?.action}
-              </>
-            )}
-          />
-          {previewing && value.url ? <EmbedPreview url={value.url} /> : null}
-        </>
-      ) : (
-        <MediaField
-          id="showreel-video"
-          label="Showreel 视频"
-          kind="video"
-          size="large"
-          value={value.url}
-          onChange={(url) => onChange({ url })}
-          disabled={disabled}
-          badge={pending?.badge}
-          description={pending?.description}
-          actions={pending?.action}
-        />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {value.videoType === "url" ? (
+          <motion.div
+            key="showreel-url-mode"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={ADMIN_MORPH_TRANSITION}
+            className="space-y-4"
+          >
+            <MediaField
+              id="showreel-url"
+              label="Showreel 影片"
+              kind="video"
+              allowEmbed
+              size="large"
+              value={value.url}
+              onChange={(url) => onChange({ url })}
+              disabled={disabled}
+              badge={pending?.badge}
+              description={pending?.description}
+              actions={(
+                <>
+                  {value.url ? (
+                    <Button type="button" size="sm" variant="ghost" aria-expanded={previewing} onClick={() => setPreviewing((current) => !current)}>
+                      {previewing ? "收起预览" : "预览播放"}
+                    </Button>
+                  ) : null}
+                  {pending?.action}
+                </>
+              )}
+            />
+            {previewing && value.url ? <EmbedPreview url={value.url} /> : null}
+          </motion.div>
+        ) : (
+          <motion.div
+            key="showreel-upload-mode"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={ADMIN_MORPH_TRANSITION}
+          >
+            <MediaField
+              id="showreel-video"
+              label="Showreel 视频"
+              kind="video"
+              size="large"
+              value={value.url}
+              onChange={(url) => onChange({ url })}
+              disabled={disabled}
+              badge={pending?.badge}
+              description={pending?.description}
+              actions={pending?.action}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
       <MediaField
         id="showreel-poster"
         label="Showreel 封面"

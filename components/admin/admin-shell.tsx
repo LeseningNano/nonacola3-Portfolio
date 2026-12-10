@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { FormEvent, MouseEvent, ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, ExternalLink, Images, LogOut, Menu, Newspaper, PanelsTopLeft, X } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { logoutAdmin } from "@/app/(admin)/dashboard/actions";
-import { ADMIN_SPRING, AdminMotionProvider } from "@/components/admin/admin-motion";
+import { ADMIN_PAGE_TRANSITION, ADMIN_SPRING, AdminMotionProvider } from "@/components/admin/admin-motion";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { installUnsavedAdminHistoryGuard, type UnsavedAdminHistoryGuard } from "@/lib/admin-history-guard";
-import { ADMIN_NAV_GROUPS, getActiveAdminItem, guardAdminAction } from "@/lib/admin-navigation";
+import { ADMIN_NAV_GROUPS, getActiveAdminItem, guardAdminAction, type AdminNavItem } from "@/lib/admin-navigation";
+
+type AdminNavItemId = AdminNavItem["id"];
 
 type AdminShellProps = {
   children: ReactNode;
@@ -103,10 +105,22 @@ function useGuardedNavigation(onNavigate?: () => void) {
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent";
 const iconButtonClass = `grid size-8 shrink-0 place-items-center rounded-sm text-admin-fg-3 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.95] ${focusRing}`;
 
-function AdminNavigation({ onNavigate, scope }: { onNavigate?: () => void; scope: "desktop" | "mobile" }) {
+function AdminNavigation({
+  onNavigate,
+  onSelectItem,
+  optimisticItem,
+  scope,
+}: {
+  onNavigate?: () => void;
+  onSelectItem?: (id: AdminNavItemId) => void;
+  optimisticItem?: AdminNavItemId | null;
+  scope: "desktop" | "mobile";
+}) {
   const pathname = usePathname();
-  const activeItem = getActiveAdminItem(pathname);
+  const router = useRouter();
+  const activeItem = optimisticItem ?? getActiveAdminItem(pathname);
   const handleNavigation = useGuardedNavigation(onNavigate);
+
   return (
     <nav aria-label="管理员导航" className="flex flex-col gap-4">
       {ADMIN_NAV_GROUPS.map((group) => (
@@ -120,8 +134,16 @@ function AdminNavigation({ onNavigate, scope }: { onNavigate?: () => void; scope
               <Link
                 key={item.id}
                 href={item.href}
+                prefetch={true}
                 aria-current={isActive ? "page" : undefined}
-                onClick={handleNavigation}
+                onMouseEnter={() => router.prefetch(item.href)}
+                onFocus={() => router.prefetch(item.href)}
+                onClick={(event) => {
+                  handleNavigation(event);
+                  if (!event.defaultPrevented && item.id !== activeItem) {
+                    onSelectItem?.(item.id);
+                  }
+                }}
                 className={`relative flex h-[34px] items-center gap-2.5 rounded-sm px-2.5 text-[13px] transition-[color,transform] duration-150 active:scale-[0.985] ${focusRing} ${
                   isActive
                     ? "text-white"
@@ -175,11 +197,18 @@ export function AdminShell({ children, userName }: AdminShellProps) {
   const pathname = usePathname();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [pendingNav, setPendingNav] = useState<{ from: string; item: AdminNavItemId } | null>(null);
+  const optimisticItem = pendingNav && pendingNav.from === pathname ? pendingNav.item : null;
+  const isNavigating = optimisticItem !== null && optimisticItem !== getActiveAdminItem(pathname);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setMobileNavigationOpen(false));
     return () => cancelAnimationFrame(frame);
   }, [pathname]);
+
+  function handleSelectNavItem(item: AdminNavItemId) {
+    setPendingNav({ from: pathname, item });
+  }
 
   function handleMobileNavigationChange(open: boolean) {
     setMobileNavigationOpen(open);
@@ -188,9 +217,23 @@ export function AdminShell({ children, userName }: AdminShellProps) {
 
   return <AdminMotionProvider><AdminNavigationGuardProvider>
     <div data-admin-theme className="min-h-screen bg-admin-canvas text-admin-fg [--admin-sidebar-width:12.5rem]">
+      <AnimatePresence>
+        {isNavigating ? (
+          <motion.div
+            key="admin-nav-progress"
+            aria-hidden="true"
+            initial={{ scaleX: 0, opacity: 0.9 }}
+            animate={{ scaleX: 0.78, opacity: 1 }}
+            exit={{ scaleX: 1, opacity: 0 }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="pointer-events-none fixed top-0 right-0 left-0 z-50 h-0.5 origin-left bg-admin-accent shadow-[0_0_10px_var(--admin-accent)] md:left-[var(--admin-sidebar-width)]"
+          />
+        ) : null}
+      </AnimatePresence>
+
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-admin-line bg-admin-panel px-2.5 py-4 md:flex">
         <AdminBrand className="mb-7 px-2.5" />
-        <AdminNavigation scope="desktop" />
+        <AdminNavigation scope="desktop" optimisticItem={optimisticItem} onSelectItem={handleSelectNavItem} />
         <div className="mt-auto"><AdminAccount userName={userName} /></div>
       </aside>
 
@@ -211,14 +254,22 @@ export function AdminShell({ children, userName }: AdminShellProps) {
                 <X aria-hidden="true" className="size-5" />
               </DialogClose>
             </div>
-            <AdminNavigation scope="mobile" onNavigate={() => setMobileNavigationOpen(false)} />
+            <AdminNavigation scope="mobile" optimisticItem={optimisticItem} onSelectItem={handleSelectNavItem} onNavigate={() => setMobileNavigationOpen(false)} />
             <div className="absolute right-2.5 bottom-4 left-2.5"><AdminAccount userName={userName} /></div>
           </DialogContent>
         </Dialog>
       </header>
 
       <main className="min-w-0 px-4 py-6 md:ml-[var(--admin-sidebar-width)] md:px-6 md:py-8 lg:px-8">
-        {children}
+        <motion.div
+          key={pathname}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={ADMIN_PAGE_TRANSITION}
+          className="min-w-0"
+        >
+          {children}
+        </motion.div>
       </main>
     </div>
   </AdminNavigationGuardProvider></AdminMotionProvider>;

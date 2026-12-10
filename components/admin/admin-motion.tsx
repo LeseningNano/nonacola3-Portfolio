@@ -10,21 +10,27 @@ import { cn } from "@/lib/utils";
 export const ADMIN_SPRING = {
   type: "spring" as const,
   stiffness: 520,
-  damping: 36,
-  mass: 0.75,
+  damping: 38,
+  mass: 0.72,
 };
 
-/** Fluid FLIP spring for list/grid reordering, card exit, and floating bars. */
+/** Fluid FLIP spring for same-view list/grid reordering. */
 export const ADMIN_SPRING_LAYOUT = {
   type: "spring" as const,
-  stiffness: 420,
-  damping: 34,
-  mass: 0.85,
+  stiffness: 440,
+  damping: 36,
+  mass: 0.8,
 };
 
-/** Crisp micro-blur transition for inline text/status/badge swaps. */
+/** Fast, crisp transition for inline text/status/badge/filter swaps. */
 export const ADMIN_MORPH_TRANSITION = {
-  duration: 0.18,
+  duration: 0.12,
+  ease: [0.22, 1, 0.36, 1] as const,
+};
+
+/** Smooth entrance transition for admin page & section changes. */
+export const ADMIN_PAGE_TRANSITION = {
+  duration: 0.2,
   ease: [0.22, 1, 0.36, 1] as const,
 };
 
@@ -48,13 +54,13 @@ export function AdminRollingNumber({
   className?: string;
 }) {
   return (
-    <span className={cn("relative inline-flex overflow-hidden align-baseline tabular-nums", className)}>
-      <AnimatePresence mode="popLayout" initial={false}>
+    <span className={cn("inline-flex overflow-hidden align-baseline tabular-nums", className)}>
+      <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={value}
-          initial={{ y: 7, opacity: 0, filter: "blur(2px)" }}
-          animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
-          exit={{ y: -7, opacity: 0, filter: "blur(2px)" }}
+          initial={{ y: 5, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -5, opacity: 0 }}
           transition={ADMIN_MORPH_TRANSITION}
           className="inline-block"
         >
@@ -125,21 +131,18 @@ export function AdminConfirmDeleteButton({
   const isLocked = disabled || pending;
 
   return (
-    <motion.div
+    <div
       ref={containerRef}
-      layout
-      transition={ADMIN_SPRING}
       className={cn("inline-flex shrink-0 items-center gap-1", className)}
     >
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence mode="wait" initial={false}>
         {confirming && !pending ? (
           <motion.div
             key="confirm"
-            layout
-            initial={{ opacity: 0, scale: 0.92, filter: "blur(3px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, scale: 0.92, filter: "blur(3px)" }}
-            transition={ADMIN_SPRING}
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.94 }}
+            transition={ADMIN_MORPH_TRANSITION}
             className="inline-flex items-center gap-1"
           >
             <button
@@ -151,10 +154,7 @@ export function AdminConfirmDeleteButton({
                 setConfirming(false);
                 onConfirm();
               }}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-sm bg-admin-danger px-2 text-xs font-medium text-white shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50",
-                compact ? "h-7" : "h-7",
-              )}
+              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2 text-xs font-medium text-white shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50"
             >
               <Check aria-hidden="true" className="size-3" />
               {confirmLabel}
@@ -172,14 +172,13 @@ export function AdminConfirmDeleteButton({
         ) : (
           <motion.button
             key="idle"
-            layout
             type="button"
             disabled={isLocked}
             title={title}
             aria-label={ariaLabel}
-            initial={{ opacity: 0, scale: 0.94, filter: "blur(2px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0, scale: 0.94, filter: "blur(2px)" }}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
             transition={ADMIN_MORPH_TRANSITION}
             onClick={() => setConfirming(true)}
             className={cn(
@@ -196,6 +195,6 @@ export function AdminConfirmDeleteButton({
           </motion.button>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 }

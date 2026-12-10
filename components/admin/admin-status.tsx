@@ -33,13 +33,13 @@ export function AdminStatus({ tone, children, className }: { tone: AdminStatusTo
   const morphKey = `${tone}:${typeof children === "string" || typeof children === "number" ? children : ""}`;
 
   return (
-    <AnimatePresence mode="popLayout" initial={false}>
+    <AnimatePresence mode="wait" initial={false}>
       <motion.span
         key={morphKey}
         data-admin-status={tone}
-        initial={{ opacity: 0, y: 4, filter: "blur(2px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        exit={{ opacity: 0, y: -4, filter: "blur(2px)" }}
+        initial={{ opacity: 0, y: 3 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -3 }}
         transition={ADMIN_MORPH_TRANSITION}
         className={cn("inline-flex w-max items-center gap-1.5 text-xs leading-4", text[tone], className)}
       >

@@ -39,14 +39,19 @@ test("AdminConfirmDeleteButton renders accessible idle control without blocking 
   ]) {
     const source = read(file);
     assert.doesNotMatch(source, /window\.confirm/, `${file} should use inline confirmation instead of window.confirm`);
-    assert.match(source, /\blayout\b/, `${file} should enable FLIP layout animations`);
+    assert.doesNotMatch(source, /mode="popLayout"/, `${file} must not use popLayout inside CSS grids/lists`);
+    assert.match(source, /layout="position"/, `${file} should use position-only FLIP layout animations`);
   }
 });
 
-test("Admin navigation and filter pills use scoped spring layoutId indicators", () => {
+test("Admin navigation uses optimistic spring indicators, hover prefetch, progress line, and page transitions", () => {
   const shell = read("components/admin/admin-shell.tsx");
   assert.match(shell, /AdminMotionProvider/);
   assert.match(shell, /layoutId=\{`admin-nav-active-\$\{scope\}`\}/);
+  assert.match(shell, /router\.prefetch\(item\.href\)/);
+  assert.match(shell, /optimisticItem/);
+  assert.match(shell, /key="admin-nav-progress"/);
+  assert.match(shell, /key=\{pathname\}/);
 
   const filters = read("components/admin/admin-filter-group.tsx");
   assert.match(filters, /useId\(\)/);

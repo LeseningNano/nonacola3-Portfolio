@@ -102,7 +102,7 @@ export function WorkOrderEditor({ initialWorks }: { initialWorks: Video[] }) {
           return (
             <motion.li
               key={item.id}
-              layout
+              layout="position"
               transition={ADMIN_SPRING_LAYOUT}
               onDragEnter={() => setInsertionIndex(index)}
               onDragOver={(event) => {

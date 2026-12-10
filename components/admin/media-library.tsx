@@ -36,6 +36,9 @@ type Inventory = {
 
 const fallbackError = "操作失败，请稍后重试。";
 
+// 客户端内存缓存：再次切回媒体库时 0ms 立即展示，同时后台静默刷新
+let cachedInventory: Inventory | null = null;
+
 const mediaSortOptions: Array<{ value: MediaLibrarySort; label: string }> = [
   { value: "newest", label: "最新上传" },
   { value: "oldest", label: "最早上传" },
@@ -48,16 +51,24 @@ const mediaSortOptions: Array<{ value: MediaLibrarySort; label: string }> = [
 export function MediaLibrary() {
   const { error: toastError, success: toastSuccess } = useToast();
   const [state, dispatch] = useReducer(reduceMediaLibraryState, {
-    files: [], snapshot: null, deletingUrl: null, error: null,
+    files: typeof window !== "undefined" && cachedInventory ? cachedInventory.files : [],
+    snapshot: null,
+    deletingUrl: null,
+    error: null,
   });
-  const [inventory, setInventory] = useState<Pick<Inventory, "count" | "totalSize" | "totalSizeMB"> | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [inventory, setInventory] = useState<Pick<Inventory, "count" | "totalSize" | "totalSizeMB"> | null>(() =>
+    typeof window !== "undefined" && cachedInventory
+      ? { count: cachedInventory.count, totalSize: cachedInventory.totalSize, totalSizeMB: cachedInventory.totalSizeMB }
+      : null,
+  );
+  const [loading, setLoading] = useState(() => !(typeof window !== "undefined" && cachedInventory));
+  const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [filter, setFilter] = useState<MediaLibraryFilter>("all");
   const [sort, setSort] = useState<MediaLibrarySort>("newest");
   const [query, setQuery] = useState("");
-  const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setLoading));
+  const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setRefreshing));
 
   const invalidateInventoryRequests = useCallback(() => {
     inventoryRequest.invalidate();
@@ -66,6 +77,7 @@ export function MediaLibrary() {
   const loadInventory = useCallback(async () => {
     const request: InventoryRequest = inventoryRequest.start();
     setLoadError(null);
+    if (!cachedInventory) setLoading(true);
     try {
       const response = await fetch("/api/blob-usage", { signal: request.controller.signal });
       if (!response.ok) throw new Error(await responseError(response));
@@ -74,11 +86,20 @@ export function MediaLibrary() {
         throw new Error("媒体库返回了无效数据");
       }
       if (!inventoryRequest.isCurrent(request)) return;
-      dispatch({ type: "replace-files", files: data.files });
-      setInventory({ count: data.count, totalSize: data.totalSize ?? 0, totalSizeMB: data.totalSizeMB });
+      const nextInventory: Inventory = {
+        count: data.count,
+        totalSize: data.totalSize ?? 0,
+        totalSizeMB: data.totalSizeMB,
+        files: data.files,
+      };
+      cachedInventory = nextInventory;
+      dispatch({ type: "replace-files", files: nextInventory.files });
+      setInventory({ count: nextInventory.count, totalSize: nextInventory.totalSize, totalSizeMB: nextInventory.totalSizeMB });
+      setLoading(false);
     } catch (error) {
       if (!inventoryRequest.isCurrent(request) || request.controller.signal.aborted) return;
       setLoadError(error instanceof Error ? error.message : fallbackError);
+      setLoading(false);
     } finally {
       inventoryRequest.finish(request);
     }
@@ -120,12 +141,22 @@ export function MediaLibrary() {
         throw new Error(errorMessage(payload));
       }
       dispatch({ type: "delete-success" });
-      setInventory((current) => current ? {
-        ...current,
-        count: Math.max(0, current.count - 1),
-        totalSize: Math.max(0, current.totalSize - file.size),
-        totalSizeMB: (Math.max(0, current.totalSize - file.size) / (1024 * 1024)).toFixed(2),
-      } : current);
+      setInventory((current) => {
+        if (!current) return current;
+        const nextTotalSize = Math.max(0, current.totalSize - file.size);
+        const next = {
+          count: Math.max(0, current.count - 1),
+          totalSize: nextTotalSize,
+          totalSizeMB: (nextTotalSize / (1024 * 1024)).toFixed(2),
+        };
+        if (cachedInventory) {
+          cachedInventory = {
+            ...next,
+            files: cachedInventory.files.filter((item) => item.url !== file.url),
+          };
+        }
+        return next;
+      });
       toastSuccess("媒体已删除");
       setSuccessMessage(`媒体已删除：${file.pathname}`);
     } catch (error) {
@@ -218,10 +249,10 @@ export function MediaLibrary() {
               aria-label="刷新列表"
               title="刷新列表"
               onClick={() => void loadInventory()}
-              disabled={Boolean(state.deletingUrl) || loading}
+              disabled={Boolean(state.deletingUrl) || refreshing}
               className={adminIconActionClass}
             >
-              <RefreshCw aria-hidden="true" className={loading ? "animate-spin motion-reduce:animate-none" : undefined} />
+              <RefreshCw aria-hidden="true" className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined} />
             </button>
           </>
         )}
@@ -253,11 +284,20 @@ export function MediaLibrary() {
         />
       ) : null}
       {!loading && !loadError && visibleFiles.length > 0 ? (
-        <motion.div layout className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3">
-          <AnimatePresence mode="popLayout" initial={false}>
-            {visibleFiles.map((file) => <MediaCard key={file.url} file={file} deleting={state.deletingUrl === file.url} onDelete={deleteFile} />)}
-          </AnimatePresence>
-        </motion.div>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={filter}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={ADMIN_MORPH_TRANSITION}
+            className="relative grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3"
+          >
+            <AnimatePresence initial={false}>
+              {visibleFiles.map((file) => <MediaCard key={file.url} file={file} deleting={state.deletingUrl === file.url} onDelete={deleteFile} />)}
+            </AnimatePresence>
+          </motion.div>
+        </AnimatePresence>
       ) : null}
     </div>
   );
@@ -274,10 +314,10 @@ function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: bo
 
   return (
     <motion.article
-      layout
-      initial={{ opacity: 0, scale: 0.96, filter: "blur(4px)" }}
-      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, scale: 0.92, filter: "blur(4px)" }}
+      layout="position"
+      initial={false}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.94 }}
       transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
       className="group min-w-0 overflow-hidden rounded-lg bg-admin-panel ring-1 ring-white/[0.04] transition-shadow duration-200 hover:ring-white/12"
     >
