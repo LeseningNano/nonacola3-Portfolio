@@ -280,6 +280,11 @@ test("/ is the static HUD homepage without noindex and passes only slim props to
 
   const layout = readFileSync("app/layout.tsx", "utf8");
   assert.doesNotMatch(layout, /pre-loader|hero-loaded/);
+
+  assert.equal(existsSync("app/loading.tsx"), false, "root app/loading.tsx should be removed so static / never emits a loading. Suspense fallback");
+  assert.equal(existsSync("app/(admin)/dashboard/loading.tsx"), true, "dashboard loading.tsx must remain intact");
+  assert.match(source, /import \{ preload \} from "react-dom";/);
+  assert.match(source, /preload\([^,]+,\s*\{\s*as:\s*"image",\s*fetchPriority:\s*"high"\s*\}\)/);
 });
 
 test("HomeHud renders text co-brand, internal CTA, accent theme, NEW badge, and demotes WORKS when event is active", async () => {

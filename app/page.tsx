@@ -1,7 +1,8 @@
+import { preload } from "react-dom";
 import { HomeHud } from "@/components/home-hud/home-hud";
 import { getHero, getPublishedPosts, getShowreel, getSiteNotice, getVideos } from "@/lib/data";
-import { resolveHeroMedia } from "@/lib/hero";
-import { ACTIVE_HOME_EVENT } from "@/lib/home-event";
+import { DEFAULT_HERO_POSTER_URL, resolveHeroMedia } from "@/lib/hero";
+import { ACTIVE_HOME_EVENT, resolveActiveHomeEvent } from "@/lib/home-event";
 import { buildHudLatestWorks, buildHudNewsItems, HOME_HUD_NEWS_LIMIT } from "@/lib/home-hud";
 import { resolveShowreel } from "@/lib/showreel";
 import { resolveSiteNotice } from "@/lib/site-notice";
@@ -19,6 +20,11 @@ export default async function Home() {
     getSiteNotice(),
   ]);
   const hero = resolveHeroMedia(heroRecord);
+  const activeEvent = resolveActiveHomeEvent(ACTIVE_HOME_EVENT);
+  const heroPosterHref =
+    activeEvent?.heroPosterUrl ??
+    (hero?.posterUrl?.trim() || DEFAULT_HERO_POSTER_URL);
+  preload(heroPosterHref, { as: "image", fetchPriority: "high" });
   const showreel = resolveShowreel(showreelRecord);
   const worksCount = videos.length;
   const latestWorks = buildHudLatestWorks(videos);
