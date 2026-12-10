@@ -270,20 +270,19 @@ test("article preview reuses the sanitized Markdown rendering pipeline", () => {
   assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
 });
 
-test("News routes await route props and dispatch by exact type and title nullability", () => {
+test("News SPA workbench dispatches by exact type and title nullability and houses Site Notice", () => {
   const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
-  const newPage = source("app/(admin)/dashboard/news/new/page.tsx");
-  const editPage = source("app/(admin)/dashboard/news/[id]/edit/page.tsx");
+  const shell = source("components/admin/admin-shell.tsx");
+  const newsWorkspace = source("components/admin/news-workspace.tsx");
+  const layout = source("app/(admin)/dashboard/layout.tsx");
 
-  assert.match(newPage, /await searchParams/);
-  assert.match(newPage, /type === "short"\)\s*\{\s*return <ShortPostEditor \/>;/);
-  assert.match(newPage, /type === "article"\)\s*\{\s*return <ArticleEditor \/>;/);
-  assert.match(newPage, /title="NEW"/);
-  assert.match(newPage, /subtitle="新建内容"/);
-  assert.match(newPage, /\/dashboard\/news\/new\?type=short/);
-  assert.match(newPage, /\/dashboard\/news\/new\?type=article/);
-  assert.match(editPage, /await params/);
-  assert.match(editPage, /if \(!post\) notFound\(\)/);
-  assert.match(editPage, /post\.title === null/);
-  assert.match(editPage, /serializeAdminPost\(post\)/);
+  assert.match(shell, /route\.kind === "article"/);
+  assert.match(shell, /<ArticleEditor/);
+  assert.match(shell, /<ShortPostEditor/);
+  assert.match(shell, /getPostKind\(post\) === "article"/);
+  assert.match(newsWorkspace, /首页顶部公告横幅/);
+  assert.match(newsWorkspace, /\/api\/notice/);
+  assert.match(newsWorkspace, /\/dashboard\/news\/new\?type=short/);
+  assert.match(newsWorkspace, /\/dashboard\/news\/new\?type=article/);
+  assert.match(layout, /serializeAdminPost/);
 });

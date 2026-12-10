@@ -2,7 +2,7 @@ export default function Loading() {
   return (
     // 300ms 后才淡入：快速切换时不闪骨架屏（见 globals.css .admin-loading-delay）
     <div className="admin-loading-delay">
-      <div role="status" aria-label="正在加载页面媒体" className="mx-auto max-w-[60rem] animate-pulse space-y-5 motion-reduce:animate-none">
+      <div role="status" aria-label="正在加载页面媒体" className="mx-auto max-w-[90rem] animate-pulse space-y-5 motion-reduce:animate-none">
         <div aria-hidden="true" className="space-y-2 pb-2">
           <div className="h-7 w-40 rounded-sm bg-admin-raised" />
           <div className="h-3 w-3/4 max-w-80 rounded-sm bg-admin-raised/70" />

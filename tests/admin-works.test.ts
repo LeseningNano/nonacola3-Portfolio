@@ -66,12 +66,13 @@ test("administrator route detection includes dashboard, login, and legacy video 
   assert.equal(isAdminPath("/login"), true);
 });
 
-test("administrator navigation resolves nested modules", () => {
-  assert.deepEqual(ADMIN_NAV_ITEMS.map(({ id }) => id), ["works", "news", "settings", "media"]);
-  assert.equal(ADMIN_NAV_ITEMS[2].label, "页面媒体");
+test("administrator navigation resolves nested modules and legacy settings alias", () => {
+  assert.deepEqual(ADMIN_NAV_ITEMS.map(({ id }) => id), ["works", "news", "home", "media"]);
+  assert.equal(ADMIN_NAV_ITEMS[2].label, "首页");
   assert.equal(getActiveAdminItem("/dashboard/works/order"), "works");
   assert.equal(getActiveAdminItem("/dashboard/news/example/edit"), "news");
-  assert.equal(getActiveAdminItem("/dashboard/settings"), "settings");
+  assert.equal(getActiveAdminItem("/dashboard/home"), "home");
+  assert.equal(getActiveAdminItem("/dashboard/settings"), "home");
   assert.equal(getActiveAdminItem("/dashboard/media"), "media");
   assert.equal(getActiveAdminItem("/login"), null);
 });
@@ -137,12 +138,12 @@ test("Work editor has one action header, one media slot per field, and no editab
   assert.equal((source.match(/<MediaField\b/g) ?? []).length, 2);
   assert.doesNotMatch(source, /id="work-embed-url"/);
   assert.doesNotMatch(source, /id="work-thumbnail"/);
-  assert.match(source, /xl:sticky xl:top-24/);
+  assert.match(source, /lg:sticky lg:top-24/);
   assert.match(source, /<details open/);
   assert.match(source, /statusText/);
   const header = readFileSync(resolve(process.cwd(), "components/admin/admin-editor-header.tsx"), "utf8");
   assert.match(header, /sticky top-14/);
-  assert.match(header, /md:top-0/);
+  assert.match(header, /md:top-3/);
   assert.match(header, /truncate/);
   assert.match(header, /aria-live="polite"/);
   const preview = readFileSync(resolve(process.cwd(), "components/admin/work-card-preview.tsx"), "utf8");

@@ -33,7 +33,7 @@ function MenuContent({ className, ...props }: MenuPrimitive.Popup.Props) {
   );
 }
 
-const menuItemClassName = "flex w-full cursor-default items-center gap-2 rounded-sm px-2.5 py-2 text-left text-[13px] text-admin-fg outline-none transition-[background-color,color,transform] duration-100 active:scale-[0.985] data-[highlighted]:bg-admin-selected data-[highlighted]:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
+const menuItemClassName = "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] text-admin-fg outline-none transition-[background-color,color,transform] duration-100 active:scale-[0.985] data-[highlighted]:bg-admin-raised data-[highlighted]:text-admin-fg data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
 
 function MenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
   return <MenuPrimitive.Item data-slot="menu-item" className={cn(menuItemClassName, className)} {...props} />;

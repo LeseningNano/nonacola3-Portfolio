@@ -25,32 +25,27 @@ test("Hero mutation allows poster changes while preserving legacy omissions", ()
   assert.deepEqual(createHeroPosterUpdate("   "), { posterUrl: null });
 });
 
-test("page settings reuse the shared media field for Hero and uploaded Showreel", () => {
-  const source = readFileSync(new URL("../components/admin/page-settings.tsx", import.meta.url), "utf8");
-  const route = readFileSync(new URL("../app/(admin)/dashboard/settings/page.tsx", import.meta.url), "utf8");
+test("Home and Works workspaces reuse MediaField for Hero and Showreel while legacy settings redirects", () => {
+  const home = readFileSync(new URL("../components/admin/home-workspace.tsx", import.meta.url), "utf8");
+  const works = readFileSync(new URL("../components/admin/works-workspace.tsx", import.meta.url), "utf8");
+  const layout = readFileSync(new URL("../app/(admin)/dashboard/layout.tsx", import.meta.url), "utf8");
+  const legacySettings = readFileSync(new URL("../app/(admin)/dashboard/settings/page.tsx", import.meta.url), "utf8");
 
-  assert.match(source, /MediaField/);
-  assert.match(source, /kind="video"/);
-  assert.match(source, /accept="video\/mp4"/);
-  assert.match(source, /kind="image"/);
-  assert.match(source, /封面图片/);
-  assert.match(source, /页面媒体/);
-  assert.match(source, /PAGE MEDIA/);
-  assert.match(source, /revert-field/);
-  assert.match(source, /待保存/);
-  assert.match(source, /默认封面/);
-  assert.doesNotMatch(source, /SourceDetails/);
-  assert.match(source, /posterUrl/);
-  assert.match(source, /value: \{ \.\.\.heroState\.draft, \.\.\.value \}/);
-  assert.match(source, /\/api\/hero/);
-  assert.match(source, /blobUrl: heroState\.draft\.videoUrl/);
-  assert.match(source, /posterUrl: heroState\.draft\.posterUrl/);
-  assert.match(source, /\/api\/showreel/);
-  assert.match(source, /useAdminNavigationGuard\(confirmNavigation,\s*isDirty\)/);
-  assert.match(source, /isSaveableSettingDirty\(heroState\)\s*\|\|\s*isSaveableSettingDirty\(showreelState\)/);
-  assert.doesNotMatch(source, /@vercel\/blob\/client/);
-  assert.match(route, /posterUrl/);
-  assert.match(route, /DEFAULT_HERO_POSTER_URL/);
+  assert.match(home, /MediaField/);
+  assert.match(home, /kind="video"/);
+  assert.match(home, /accept="video\/mp4,video\/webm"/);
+  assert.match(home, /kind="image"/);
+  assert.match(home, /\/api\/hero/);
+  assert.match(home, /DEFAULT_HERO_POSTER_URL/);
+  assert.match(home, /实时首页 HUD 氛围预览/);
+  assert.doesNotMatch(home, /@vercel\/blob\/client/);
+
+  assert.match(works, /Showreel/);
+  assert.match(works, /\/api\/showreel/);
+  assert.match(works, /MediaField/);
+  assert.match(layout, /posterUrl/);
+  assert.match(layout, /DEFAULT_HERO_POSTER_URL/);
+  assert.match(legacySettings, /redirect\("\/dashboard\/home"\)/);
 });
 
 test("failed Hero save retains both video and poster drafts", () => {

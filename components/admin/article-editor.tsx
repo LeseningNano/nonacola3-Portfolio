@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { EyeOff, Save, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAdminNavigationGuard } from "@/components/admin/admin-shell";
+import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
 import { AdminEditorHeader, getEditorStatus } from "@/components/admin/admin-editor-header";
 import { AdminFormSection } from "@/components/admin/admin-form-section";
 import { MarkdownBody } from "@/components/markdown-body";
@@ -25,6 +26,7 @@ const fallbackError = "保存失败，请稍后重试。";
 
 export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
   const router = useRouter();
+  const workbench = useOptionalAdminWorkbench();
   const { error: toastError, success: toastSuccess } = useToast();
   const titleRef = useRef<HTMLInputElement>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -61,7 +63,16 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
 
   const { allowNextHistoryPop } = useAdminNavigationGuard(confirmNavigation, isDirty);
 
+  useEffect(() => {
+    workbench?.setViewDirty(isDirty);
+    return () => workbench?.setViewDirty(false);
+  }, [isDirty, workbench]);
+
   function leaveEditor() {
+    if (workbench) {
+      workbench.navigate("/dashboard/news");
+      return;
+    }
     if (!confirmNavigation()) return;
     allowNextHistoryPop();
     router.back();
@@ -103,10 +114,16 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
         );
       }
 
+      const saved = result as PostItem;
       dispatch({ type: "save-success" });
+      workbench?.upsertPost(saved);
+      workbench?.setViewDirty(false);
       setAnnouncement("内容已保存");
       toastSuccess("内容已保存");
-      if (!initialPost) router.replace(`/dashboard/news/${(result as PostItem).id}/edit`);
+      if (!initialPost) {
+        if (workbench) workbench.navigate(`/dashboard/news/${saved.id}/edit`, { replace: true, bypassGuard: true });
+        else router.replace(`/dashboard/news/${saved.id}/edit`);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : fallbackError;
       dispatch({ type: "save-error", message });
@@ -116,7 +133,7 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
   }
 
   return (
-    <div className="mx-auto min-w-0 max-w-[75rem] space-y-5">
+    <div className="min-w-0 space-y-5">
       <AdminEditorHeader
         section="NEWS"
         title={initialPost ? initialPost.title?.trim() || "未命名文章" : "新建文章"}
@@ -148,7 +165,7 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
             id="article-title"
             value={state.title}
             onChange={(event) => dispatch({ type: "field", field: "title", value: event.target.value })}
-            className="h-12 w-full border-0 border-b border-admin-line bg-transparent px-0 text-[1.375rem] text-white outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
+            className="h-12 w-full border-0 border-b border-admin-line bg-transparent px-0 text-[1.5rem] font-medium text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
             placeholder="文章标题"
           />
           <div className="flex max-w-xs items-center gap-3">
@@ -164,7 +181,7 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
         </div>
 
         <AdminFormSection index="01" title="正文与预览" description="预览沿用公开页面的渲染方式">
-          <div className="grid min-w-0 gap-5 xl:grid-cols-2">
+          <div className="grid min-w-0 gap-6 lg:grid-cols-2">
             <section className="min-w-0 space-y-2" aria-labelledby="article-editor-label">
               <Label id="article-editor-label" htmlFor="article-body" className="text-xs text-admin-fg-2">正文（Markdown）</Label>
               <MarkdownEditor
@@ -181,8 +198,8 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
 
             <section className="min-w-0 space-y-2" aria-labelledby="article-preview-label">
               <h2 id="article-preview-label" className="text-xs text-admin-fg-2">实时预览</h2>
-              <div className="min-h-80 min-w-0 rounded-md bg-admin-panel p-5">
-                {state.body.trim() ? <MarkdownBody content={state.body} /> : <p className="text-sm text-admin-fg-3">尚无内容可预览。</p>}
+              <div className="min-h-80 min-w-0 rounded-xl border border-admin-line bg-[#0d0d10] p-6 text-white">
+                {state.body.trim() ? <MarkdownBody content={state.body} /> : <p className="text-sm text-neutral-500">尚无内容可预览。</p>}
               </div>
             </section>
           </div>

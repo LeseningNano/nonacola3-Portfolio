@@ -1,6 +1,6 @@
 export function AdminMediaSkeleton() {
   return (
-    <div role="status" aria-label="正在加载媒体库" aria-live="polite" className="grid animate-pulse grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3 motion-reduce:animate-none">
+    <div role="status" aria-label="正在加载媒体库" aria-live="polite" className="grid animate-pulse grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3.5 motion-reduce:animate-none">
       {Array.from({ length: 6 }, (_, index) => (
         <article key={index} aria-hidden="true" className="min-w-0 overflow-hidden rounded-lg bg-admin-panel">
           <div className="aspect-video bg-admin-raised" />

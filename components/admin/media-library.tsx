@@ -1,20 +1,43 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState, type DragEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpDown, Check, ChevronDown, ImageIcon, Images, Loader2, RefreshCw, SearchX, Upload, Video } from "lucide-react";
-import { adminIconActionClass, adminPrimaryActionClass, adminSecondaryActionClass } from "@/components/admin/admin-action-styles";
-import { AdminConfirmDeleteButton, ADMIN_MORPH_TRANSITION, ADMIN_SPRING_LAYOUT } from "@/components/admin/admin-motion";
+import {
+  ArrowUpDown,
+  Check,
+  ChevronDown,
+  ImageIcon,
+  Images,
+  Loader2,
+  RefreshCw,
+  SearchX,
+  Upload,
+  UploadCloud,
+  Video,
+} from "lucide-react";
+import {
+  adminIconActionClass,
+  adminPrimaryActionClass,
+  adminSecondaryActionClass,
+} from "@/components/admin/admin-action-styles";
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 import { AdminFilterGroup } from "@/components/admin/admin-filter-group";
+import { AdminMediaSkeleton } from "@/components/admin/admin-media-skeleton";
+import {
+  AdminConfirmDeleteButton,
+  AdminCopyButton,
+  ADMIN_MORPH_TRANSITION,
+  ADMIN_SPRING,
+  ADMIN_SPRING_LAYOUT,
+} from "@/components/admin/admin-motion";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminStatus } from "@/components/admin/admin-status";
-import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminToolbar } from "@/components/admin/admin-toolbar";
-import { AdminMediaSkeleton } from "@/components/admin/admin-media-skeleton";
-import { useMediaUpload } from "@/components/admin/media-picker";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
+import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
+import { uploadMediaFile, useMediaUpload } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useToast } from "@/components/toast";
 import {
   filterMediaFiles,
@@ -36,9 +59,6 @@ type Inventory = {
 
 const fallbackError = "操作失败，请稍后重试。";
 
-// 客户端内存缓存：再次切回媒体库时 0ms 立即展示，同时后台静默刷新
-let cachedInventory: Inventory | null = null;
-
 const mediaSortOptions: Array<{ value: MediaLibrarySort; label: string }> = [
   { value: "newest", label: "最新上传" },
   { value: "oldest", label: "最早上传" },
@@ -49,26 +69,47 @@ const mediaSortOptions: Array<{ value: MediaLibrarySort; label: string }> = [
 ];
 
 export function MediaLibrary() {
+  const workbench = useOptionalAdminWorkbench();
   const { error: toastError, success: toastSuccess } = useToast();
+
+  const initialFiles = workbench?.mediaInventory?.files ?? [];
   const [state, dispatch] = useReducer(reduceMediaLibraryState, {
-    files: typeof window !== "undefined" && cachedInventory ? cachedInventory.files : [],
+    files: initialFiles,
     snapshot: null,
     deletingUrl: null,
     error: null,
   });
   const [inventory, setInventory] = useState<Pick<Inventory, "count" | "totalSize" | "totalSizeMB"> | null>(() =>
-    typeof window !== "undefined" && cachedInventory
-      ? { count: cachedInventory.count, totalSize: cachedInventory.totalSize, totalSizeMB: cachedInventory.totalSizeMB }
+    workbench?.mediaInventory
+      ? {
+          count: workbench.mediaInventory.count,
+          totalSize: workbench.mediaInventory.totalSize,
+          totalSizeMB: workbench.mediaInventory.totalSizeMB,
+        }
       : null,
   );
-  const [loading, setLoading] = useState(() => !(typeof window !== "undefined" && cachedInventory));
+  const [loading, setLoading] = useState(() => !workbench?.mediaInventory);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [filter, setFilter] = useState<MediaLibraryFilter>("all");
   const [sort, setSort] = useState<MediaLibrarySort>("newest");
   const [query, setQuery] = useState("");
+  const [dragActive, setDragActive] = useState(false);
+  const [dropUpload, setDropUpload] = useState<{ name: string; progress: number } | null>(null);
   const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setRefreshing));
+
+  // Sync from workbench pre-warmed store whenever it updates
+  useEffect(() => {
+    const cached = workbench?.mediaInventory;
+    if (!cached || state.deletingUrl) return;
+    const frame = requestAnimationFrame(() => {
+      dispatch({ type: "replace-files", files: cached.files });
+      setInventory({ count: cached.count, totalSize: cached.totalSize, totalSizeMB: cached.totalSizeMB });
+      setLoading(false);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [workbench?.mediaInventory, state.deletingUrl]);
 
   const invalidateInventoryRequests = useCallback(() => {
     inventoryRequest.invalidate();
@@ -77,7 +118,7 @@ export function MediaLibrary() {
   const loadInventory = useCallback(async () => {
     const request: InventoryRequest = inventoryRequest.start();
     setLoadError(null);
-    if (!cachedInventory) setLoading(true);
+    if (!workbench?.mediaInventory) setLoading(true);
     try {
       const response = await fetch("/api/blob-usage", { signal: request.controller.signal });
       if (!response.ok) throw new Error(await responseError(response));
@@ -92,7 +133,7 @@ export function MediaLibrary() {
         totalSizeMB: data.totalSizeMB,
         files: data.files,
       };
-      cachedInventory = nextInventory;
+      workbench?.setMediaInventory(nextInventory);
       dispatch({ type: "replace-files", files: nextInventory.files });
       setInventory({ count: nextInventory.count, totalSize: nextInventory.totalSize, totalSizeMB: nextInventory.totalSizeMB });
       setLoading(false);
@@ -103,10 +144,12 @@ export function MediaLibrary() {
     } finally {
       inventoryRequest.finish(request);
     }
-  }, [inventoryRequest]);
+  }, [inventoryRequest, workbench]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { void loadInventory(); }, 0);
+    const timer = window.setTimeout(() => {
+      void loadInventory();
+    }, 0);
     return () => {
       window.clearTimeout(timer);
       invalidateInventoryRequests();
@@ -130,7 +173,7 @@ export function MediaLibrary() {
         body: JSON.stringify({ url: file.url }),
       });
       if (!response.ok) {
-        const payload = await response.json().catch(() => ({})) as { error?: unknown; references?: unknown };
+        const payload = (await response.json().catch(() => ({}))) as { error?: unknown; references?: unknown };
         if (response.status === 409 && isMediaReferences(payload.references)) {
           const message = "文件现已被引用，不能删除。";
           dispatch({ type: "delete-conflict", message, references: payload.references });
@@ -149,12 +192,11 @@ export function MediaLibrary() {
           totalSize: nextTotalSize,
           totalSizeMB: (nextTotalSize / (1024 * 1024)).toFixed(2),
         };
-        if (cachedInventory) {
-          cachedInventory = {
-            ...next,
-            files: cachedInventory.files.filter((item) => item.url !== file.url),
-          };
-        }
+        workbench?.setMediaInventory((prev) =>
+          prev
+            ? { ...next, files: prev.files.filter((item) => item.url !== file.url) }
+            : prev,
+        );
         return next;
       });
       toastSuccess("媒体已删除");
@@ -167,7 +209,34 @@ export function MediaLibrary() {
   }
 
   function onMediaSelected() {
+    toastSuccess("上传完成");
     void loadInventory();
+  }
+
+  async function handleDropFiles(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragActive(false);
+    const file = event.dataTransfer.files?.[0];
+    if (!file || dropUpload) return;
+
+    const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : null;
+    if (!kind) {
+      toastError("仅支持拖拽上传图片或视频文件");
+      return;
+    }
+
+    setDropUpload({ name: file.name, progress: 0 });
+    try {
+      await uploadMediaFile(file, kind, undefined, (progress) =>
+        setDropUpload({ name: file.name, progress }),
+      );
+      toastSuccess(`已上传 ${file.name}`);
+      void loadInventory();
+    } catch (error) {
+      toastError(error instanceof Error ? error.message : "上传失败，请重试");
+    } finally {
+      setDropUpload(null);
+    }
   }
 
   const imageUpload = useMediaUpload({ kind: "image", label: "上传图片", onUploaded: onMediaSelected });
@@ -182,19 +251,56 @@ export function MediaLibrary() {
   };
 
   return (
-    <div className="mx-auto max-w-[75rem] space-y-4">
+    <div
+      className="relative space-y-5"
+      onDragOver={(event) => {
+        event.preventDefault();
+        if (!dragActive) setDragActive(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setDragActive(false);
+        }
+      }}
+      onDrop={(event) => void handleDropFiles(event)}
+    >
       {imageUpload.input}
       {videoUpload.input}
+
+      {/* Drag & Drop Upload Overlay */}
+      <AnimatePresence>
+        {dragActive ? (
+          <motion.div
+            key="media-drop-overlay"
+            initial={{ opacity: 0, scale: 0.99 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.99 }}
+            transition={ADMIN_MORPH_TRANSITION}
+            className="pointer-events-none fixed inset-4 z-40 grid place-items-center rounded-2xl border-2 border-dashed border-admin-accent bg-admin-canvas/85 backdrop-blur-sm md:left-[calc(var(--admin-sidebar-width)+1rem)]"
+          >
+            <div className="flex flex-col items-center gap-2 text-center">
+              <UploadCloud aria-hidden="true" className="size-10 text-admin-accent" />
+              <p className="text-base font-medium text-admin-fg">松开以上传到 Cloudflare R2 媒体库</p>
+              <p className="text-xs text-admin-fg-3">支持 JPG / PNG / WebP / GIF 与 MP4 / WebM 视频</p>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+
       <AdminPageHeader
         title="LIBRARY"
         subtitle="媒体库"
-        meta={inventory ? `${inventory.count} 个文件 · ${inventory.totalSizeMB} MB` : "正在读取存储信息…"}
+        meta={inventory ? `${inventory.count} 个文件 · ${inventory.totalSizeMB} MB · 支持直接拖拽文件到页面上传` : "正在读取存储信息…"}
         actions={(
           <Menu>
-            <MenuTrigger className={adminPrimaryActionClass} disabled={Boolean(state.deletingUrl) || Boolean(activeUpload)}>
-              {activeUpload ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Upload aria-hidden="true" />}
-              {activeUpload ? `上传中 ${activeUpload.progress}%` : "上传"}
-              {activeUpload ? null : <ChevronDown aria-hidden="true" />}
+            <MenuTrigger className={adminPrimaryActionClass} disabled={Boolean(state.deletingUrl) || Boolean(activeUpload) || Boolean(dropUpload)}>
+              {activeUpload || dropUpload ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Upload aria-hidden="true" />}
+              {activeUpload
+                ? `上传中 ${activeUpload.progress}%`
+                : dropUpload
+                  ? `上传中 ${dropUpload.progress}%`
+                  : "上传"}
+              {activeUpload || dropUpload ? null : <ChevronDown aria-hidden="true" />}
             </MenuTrigger>
             <MenuContent>
               <MenuItem onClick={imageUpload.openFilePicker}><ImageIcon aria-hidden="true" className="size-3.5 text-admin-fg-3" />上传图片</MenuItem>
@@ -203,7 +309,32 @@ export function MediaLibrary() {
           </Menu>
         )}
       />
+
       {uploadError ? <p role="alert" className="text-xs text-admin-danger">{uploadError}</p> : null}
+
+      {/* Floating Drop Upload Progress Pill */}
+      <AnimatePresence>
+        {dropUpload ? (
+          <motion.div
+            key="drop-progress"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={ADMIN_SPRING}
+            className="admin-surface flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs"
+          >
+            <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-admin-accent" />
+            <span className="min-w-0 truncate text-admin-fg">{dropUpload.name}</span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-admin-raised">
+              <div
+                className="h-full bg-admin-accent transition-[width] duration-150"
+                style={{ width: `${dropUpload.progress}%` }}
+              />
+            </div>
+            <span className="shrink-0 font-admin-mono text-admin-fg-2 tabular-nums">{dropUpload.progress}%</span>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <AdminToolbar
         filters={(
@@ -258,23 +389,23 @@ export function MediaLibrary() {
         )}
       />
 
-      {state.deletingUrl ? <p role="status" aria-live="polite" className="rounded-sm bg-admin-panel px-3 py-2 text-sm text-admin-fg-2">正在删除媒体，完成前不能刷新媒体库。</p> : null}
+      {state.deletingUrl ? <p role="status" aria-live="polite" className="admin-surface rounded-lg px-3.5 py-2.5 text-sm text-admin-fg-2">正在删除媒体，完成前不能刷新媒体库。</p> : null}
       {successMessage ? <p role="status" aria-live="polite" className="sr-only">{successMessage}</p> : null}
       {state.error ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-admin-danger/30 bg-admin-danger/10 px-3 py-2 text-sm text-admin-danger">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-admin-danger/30 bg-admin-danger/10 px-3.5 py-2.5 text-sm text-admin-danger">
           <p role="alert">删除未完成，文件已恢复：{state.error}</p>
           {state.retryFile ? <Button type="button" size="sm" variant="outline" onClick={() => void deleteFile(state.retryFile!)}>重新尝试删除 {state.retryFile.pathname}</Button> : null}
         </div>
       ) : null}
       {loading ? <AdminMediaSkeleton /> : null}
       {!loading && loadError ? (
-        <div className="space-y-3 rounded-lg bg-admin-panel px-5 py-12 text-center">
+        <div className="admin-surface space-y-3 rounded-xl px-5 py-12 text-center">
           <p role="alert" className="text-sm text-admin-danger">{loadError}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadInventory()}>重试</Button>
         </div>
       ) : null}
       {!loading && !loadError && state.files.length === 0 ? (
-        <AdminEmptyState icon={Images} title="媒体库还没有文件" description="上传图片或视频后会显示在这里。" />
+        <AdminEmptyState icon={Images} title="媒体库还没有文件" description="点击右上角上传，或直接把图片/视频拖到这里。" />
       ) : null}
       {!loading && !loadError && state.files.length > 0 && visibleFiles.length === 0 ? (
         <AdminEmptyState
@@ -291,10 +422,12 @@ export function MediaLibrary() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={ADMIN_MORPH_TRANSITION}
-            className="relative grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3"
+            className="relative grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3.5"
           >
             <AnimatePresence initial={false}>
-              {visibleFiles.map((file) => <MediaCard key={file.url} file={file} deleting={state.deletingUrl === file.url} onDelete={deleteFile} />)}
+              {visibleFiles.map((file) => (
+                <MediaCard key={file.url} file={file} deleting={state.deletingUrl === file.url} onDelete={deleteFile} />
+              ))}
             </AnimatePresence>
           </motion.div>
         </AnimatePresence>
@@ -319,41 +452,55 @@ function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: bo
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.94 }}
       transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
-      className="group min-w-0 overflow-hidden rounded-lg bg-admin-panel ring-1 ring-white/[0.04] transition-shadow duration-200 hover:ring-white/12"
+      className="admin-surface group min-w-0 overflow-hidden rounded-xl transition-[border-color,box-shadow] duration-200 hover:border-admin-line-strong"
     >
       <div className="relative aspect-video overflow-hidden bg-admin-raised">
-        {isImage
-          ? (
-          // Blob media is user-managed and may use arbitrary public hosts.
+        {isImage ? (
           // eslint-disable-next-line @next/next/no-img-element
-            <img src={file.url} alt="" className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
-          )
-          : <video src={file.url} className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" muted preload="metadata" />}
-        <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-[3px] bg-black/70 px-1.5 text-xs text-white backdrop-blur-xs">
+          <img
+            src={file.url}
+            alt=""
+            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+          />
+        ) : (
+          <video
+            src={file.url}
+            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            muted
+            preload="metadata"
+          />
+        )}
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-white backdrop-blur-xs">
           {isImage ? <ImageIcon aria-hidden="true" className="size-3" /> : <Video aria-hidden="true" className="size-3" />}
           {isImage ? "图片" : "视频"}
         </span>
       </div>
-      <div className="min-w-0 space-y-1.5 p-2.5">
+      <div className="min-w-0 space-y-2 p-3">
         <div className="flex min-w-0 items-baseline justify-between gap-2">
           <p className="min-w-0 truncate font-admin-mono text-xs text-admin-fg" title={file.pathname}>{file.pathname}</p>
-          <p className="shrink-0 font-admin-mono text-xs text-admin-fg-3 tabular-nums">{file.sizeMB} MB</p>
+          <p className="shrink-0 font-admin-mono text-[11px] text-admin-fg-3 tabular-nums">{file.sizeMB} MB</p>
         </div>
-        {referenced ? (
-          <p className="truncate text-xs text-admin-fg-2" title={referenceLabels.join("\n")}>
-            使用中 · {referenceLabels.join("、")}
-          </p>
-        ) : (
-          <div className="flex items-center justify-between gap-2">
+
+        <div className="flex items-center justify-between gap-1.5 pt-0.5">
+          {referenced ? (
+            <p className="min-w-0 flex-1 truncate text-xs text-admin-fg-2" title={referenceLabels.join("\n")}>
+              使用中 · {referenceLabels.join("、")}
+            </p>
+          ) : (
             <AdminStatus tone="draft">未使用</AdminStatus>
-            <AdminConfirmDeleteButton
-              pending={deleting}
-              ariaLabel={`删除 ${file.pathname}`}
-              title="永久删除此文件（仅检查数据库内精确托管 URL）"
-              onConfirm={() => void onDelete(file)}
-            />
+          )}
+          <div className="flex shrink-0 items-center gap-0.5">
+            <AdminCopyButton value={file.url} ariaLabel={`复制 ${file.pathname} 链接`} />
+            {!referenced ? (
+              <AdminConfirmDeleteButton
+                pending={deleting}
+                ariaLabel={`删除 ${file.pathname}`}
+                title="永久删除此文件（仅检查数据库内精确托管 URL）"
+                onConfirm={() => void onDelete(file)}
+              />
+            ) : null}
           </div>
-        )}
+        </div>
       </div>
     </motion.article>
   );

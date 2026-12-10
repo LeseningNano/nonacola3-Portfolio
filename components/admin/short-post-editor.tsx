@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { EyeOff, Save, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAdminNavigationGuard } from "@/components/admin/admin-shell";
+import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
 import { AdminEditorHeader, getEditorStatus } from "@/components/admin/admin-editor-header";
 import { AdminFormSection } from "@/components/admin/admin-form-section";
+import { AdminStatus } from "@/components/admin/admin-status";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/toast";
@@ -23,6 +25,7 @@ const fallbackError = "保存失败，请稍后重试。";
 
 export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
   const router = useRouter();
+  const workbench = useOptionalAdminWorkbench();
   const { error: toastError, success: toastSuccess } = useToast();
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -58,7 +61,16 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
 
   const { allowNextHistoryPop } = useAdminNavigationGuard(confirmNavigation, isDirty);
 
+  useEffect(() => {
+    workbench?.setViewDirty(isDirty);
+    return () => workbench?.setViewDirty(false);
+  }, [isDirty, workbench]);
+
   function leaveEditor() {
+    if (workbench) {
+      workbench.navigate("/dashboard/news");
+      return;
+    }
     if (!confirmNavigation()) return;
     allowNextHistoryPop();
     router.back();
@@ -92,10 +104,16 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
         );
       }
 
+      const saved = result as PostItem;
       dispatch({ type: "save-success" });
+      workbench?.upsertPost(saved);
+      workbench?.setViewDirty(false);
       setAnnouncement("内容已保存");
       toastSuccess("内容已保存");
-      if (!initialPost) router.replace(`/dashboard/news/${(result as PostItem).id}/edit`);
+      if (!initialPost) {
+        if (workbench) workbench.navigate(`/dashboard/news/${saved.id}/edit`, { replace: true, bypassGuard: true });
+        else router.replace(`/dashboard/news/${saved.id}/edit`);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : fallbackError;
       dispatch({ type: "save-error", message });
@@ -105,7 +123,7 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
   }
 
   return (
-    <div className="mx-auto min-w-0 max-w-[40rem] space-y-5">
+    <div className="min-w-0 space-y-5">
       <AdminEditorHeader
         section="NEWS"
         title={initialPost ? "编辑短动态" : "新建短动态"}
@@ -125,37 +143,64 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
       <p className="sr-only" role="status" aria-live="polite">{announcement || statusText}</p>
       {state.error ? <p role="alert" className="rounded-sm border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger">{state.error}</p> : null}
 
-      <fieldset disabled={saving} className="min-w-0 space-y-6">
-        <AdminFormSection index="01" title="正文" description="简短记录创作进展、想法或动态">
-          <div className="min-w-0 space-y-1.5">
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="short-post-body" className="text-xs text-admin-fg-2">短动态</Label>
-              <span className="font-admin-mono text-xs text-admin-fg-3" aria-live="polite">{state.body.length} 字</span>
+      <div className="grid min-w-0 items-start gap-7 lg:grid-cols-12">
+        <fieldset disabled={saving} className="min-w-0 space-y-6 lg:col-span-7">
+          <AdminFormSection index="01" title="正文" description="简短记录创作进展、想法或动态">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex items-center justify-between gap-4">
+                <Label htmlFor="short-post-body" className="text-xs text-admin-fg-2">短动态</Label>
+                <span className="font-admin-mono text-xs text-admin-fg-3 tabular-nums" aria-live="polite">{state.body.length} 字</span>
+              </div>
+              <textarea
+                ref={bodyRef}
+                id="short-post-body"
+                rows={10}
+                value={state.body}
+                onChange={(event) => dispatch({ type: "field", field: "body", value: event.target.value })}
+                className="min-h-60 w-full rounded-lg border border-input bg-admin-raised px-3.5 py-3 text-base leading-7 text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
+                placeholder="写下此刻的动态…"
+              />
             </div>
-            <textarea
-              ref={bodyRef}
-              id="short-post-body"
-              rows={9}
-              value={state.body}
-              onChange={(event) => dispatch({ type: "field", field: "body", value: event.target.value })}
-              className="min-h-56 w-full rounded-sm border border-input bg-admin-raised px-3 py-2.5 text-base leading-7 text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
-              placeholder="写下此刻的动态…"
-            />
+          </AdminFormSection>
+          <AdminFormSection index="02" title="标签" description="可选，用于归类这条动态">
+            <div className="max-w-sm space-y-1.5">
+              <Label htmlFor="short-post-tag" className="text-xs text-admin-fg-2">标签（可选）</Label>
+              <input
+                id="short-post-tag"
+                value={state.tag}
+                onChange={(event) => dispatch({ type: "field", field: "tag", value: event.target.value })}
+                className="h-9 w-full rounded-lg border border-input bg-admin-raised px-3 text-[13px] text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
+                placeholder="例如：日常"
+              />
+            </div>
+          </AdminFormSection>
+        </fieldset>
+
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:col-span-5">
+          <div className="admin-surface space-y-3 rounded-xl p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-medium text-admin-fg-2">首页 News 面板实时预览</h2>
+              <AdminStatus tone={state.intendedPublished ? "published" : "draft"}>
+                {state.intendedPublished ? "发布后可见" : "草稿隐藏"}
+              </AdminStatus>
+            </div>
+            <div className="rounded-lg border border-white/15 bg-[#0a0a0d] p-4 text-white">
+              <p className="font-admin-mono text-[10px] tracking-[0.22em] text-white/45">NEWS FEED</p>
+              <div className="mt-2.5 flex items-baseline gap-3 border-t border-white/10 pt-2.5">
+                <span className="shrink-0 font-admin-mono text-[11px] text-white/45">TODAY</span>
+                <p className="min-w-0 flex-1 text-xs leading-relaxed text-white/85">
+                  {state.body.trim() || "在这里输入动态内容，首页右下角 News Feed 将实时预览呈现效果…"}
+                </p>
+              </div>
+              {state.tag.trim() ? (
+                <span className="mt-2 inline-block rounded bg-white/10 px-1.5 py-0.5 font-admin-mono text-[10px] text-white/70">
+                  #{state.tag.trim()}
+                </span>
+              ) : null}
+            </div>
           </div>
-        </AdminFormSection>
-        <AdminFormSection index="02" title="标签" description="可选，用于归类这条动态">
-          <div className="max-w-xs space-y-1.5">
-            <Label htmlFor="short-post-tag" className="text-xs text-admin-fg-2">标签（可选）</Label>
-            <input
-              id="short-post-tag"
-              value={state.tag}
-              onChange={(event) => dispatch({ type: "field", field: "tag", value: event.target.value })}
-              className="h-8 w-full rounded-sm border border-input bg-admin-raised px-2.5 text-[13px] text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
-              placeholder="例如：日常"
-            />
-          </div>
-        </AdminFormSection>
-      </fieldset>
+        </aside>
+      </div>
     </div>
   );
 }

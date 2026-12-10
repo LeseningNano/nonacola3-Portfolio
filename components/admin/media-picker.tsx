@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { Loader2, Upload } from "lucide-react";
+import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -141,6 +142,7 @@ export type MediaUploadOptions = {
 };
 
 export function useMediaUpload({ kind, label, accept, onUploaded }: MediaUploadOptions) {
+  const workbench = useOptionalAdminWorkbench();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -153,7 +155,9 @@ export function useMediaUpload({ kind, label, accept, onUploaded }: MediaUploadO
     setProgress(0);
     setError(null);
     try {
-      onUploaded(await uploadMediaFile(file, kind, accept, setProgress));
+      const url = await uploadMediaFile(file, kind, accept, setProgress);
+      void workbench?.refreshMediaInventory({ silent: true });
+      onUploaded(url);
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "上传失败，请重试");
     } finally {

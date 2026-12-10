@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { ExternalLink, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAdminNavigationGuard } from "@/components/admin/admin-shell";
+import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
 import { AdminEditorHeader, getEditorStatus } from "@/components/admin/admin-editor-header";
 import { AdminFormSection } from "@/components/admin/admin-form-section";
 import { MediaField } from "@/components/admin/media-field";
@@ -32,6 +33,7 @@ export function WorkEditor({
   initialWork?: Video;
 }) {
   const router = useRouter();
+  const workbench = useOptionalAdminWorkbench();
   const toast = useToast();
   const [workId, setWorkId] = useState(initialWork?.id ?? null);
   const [announcement, setAnnouncement] = useState("");
@@ -51,11 +53,20 @@ export function WorkEditor({
 
   const { allowNextHistoryPop, navigateAfterRelease } = useAdminNavigationGuard(confirmNavigation, isDirty);
 
+  useEffect(() => {
+    workbench?.setViewDirty(isDirty);
+    return () => workbench?.setViewDirty(false);
+  }, [isDirty, workbench]);
+
   function setField<Field extends keyof WorkFormState>(field: Field, value: WorkFormState[Field]) {
     dispatch({ type: "field", field, value } as Parameters<typeof reduceWorkEditorState>[1]);
   }
 
   function leaveEditor() {
+    if (workbench) {
+      workbench.navigate("/dashboard/works");
+      return;
+    }
     if (!confirmNavigation()) return;
     allowNextHistoryPop();
     router.back();
@@ -83,16 +94,20 @@ export function WorkEditor({
       const finishSave = () => {
         dispatch({ type: "save-success", form: savedForm });
         setWorkId(saved.id);
+        workbench?.upsertWork(saved);
+        workbench?.setViewDirty(false);
         setAnnouncement("作品已保存");
         toast.success("作品已保存");
 
         if (returnAfterSave) {
-          router.push("/dashboard/works");
+          if (workbench) workbench.navigate("/dashboard/works", { bypassGuard: true });
+          else router.push("/dashboard/works");
         } else if (mode === "create" && !workId) {
-          router.replace(`/dashboard/works/${saved.id}/edit`);
+          if (workbench) workbench.navigate(`/dashboard/works/${saved.id}/edit`, { replace: true, bypassGuard: true });
+          else router.replace(`/dashboard/works/${saved.id}/edit`);
         }
       };
-      if (returnAfterSave) navigateAfterRelease(finishSave);
+      if (returnAfterSave && !workbench) navigateAfterRelease(finishSave);
       else finishSave();
       return true;
     } catch (saveError) {
@@ -116,7 +131,7 @@ export function WorkEditor({
           : "所有更改已保存";
 
   return (
-    <div className="mx-auto min-w-0 max-w-[75rem]">
+    <div className="min-w-0">
       <AdminEditorHeader
         section="WORKS"
         title={mode === "create" && !workId ? "新建作品" : state.form.title.trim() || "未命名作品"}
@@ -144,8 +159,8 @@ export function WorkEditor({
         <p className="sr-only" role="status" aria-live="polite">{announcement || statusText}</p>
         {state.error ? <p role="alert" className="rounded-sm border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger">{state.error}</p> : null}
 
-        <div className="grid min-w-0 items-start gap-8 xl:grid-cols-[minmax(0,45rem)_minmax(20rem,23.75rem)] xl:justify-between">
-          <fieldset disabled={saving} className="min-w-0 space-y-6">
+        <div className="grid min-w-0 items-start gap-7 lg:grid-cols-12">
+          <fieldset disabled={saving} className="min-w-0 space-y-6 lg:col-span-8">
             <AdminFormSection index="01" title="基本信息">
               <Field label="标题" htmlFor="work-title">
                 <Input id="work-title" required value={state.form.title} onChange={(event) => setField("title", event.target.value)} className="h-9" />
@@ -191,18 +206,18 @@ export function WorkEditor({
                 </Field>
                 <section className="min-w-0 space-y-2" aria-labelledby="work-preview-label">
                   <h2 id="work-preview-label" className="text-xs text-admin-fg-2">实时预览</h2>
-                  <div className="min-h-60 min-w-0 rounded-md bg-admin-panel p-5">
-                    {state.form.description.trim() ? <MarkdownBody content={state.form.description} /> : <p className="text-sm text-admin-fg-3">尚无内容可预览。</p>}
+                  <div className="min-h-60 min-w-0 rounded-xl border border-admin-line bg-[#0d0d10] p-5 text-white">
+                    {state.form.description.trim() ? <MarkdownBody content={state.form.description} /> : <p className="text-sm text-neutral-500">尚无内容可预览。</p>}
                   </div>
                 </section>
               </div>
             </AdminFormSection>
           </fieldset>
 
-          <div className="min-w-0 xl:sticky xl:top-24">
-            <details open className="min-w-0 rounded-lg bg-admin-panel p-3">
-              <summary className="cursor-pointer text-sm text-admin-fg">卡片预览</summary>
-              <div className="pt-3">
+          <div className="min-w-0 lg:sticky lg:top-24 lg:col-span-4">
+            <details open className="admin-surface min-w-0 rounded-xl p-4">
+              <summary className="cursor-pointer text-sm font-medium text-admin-fg">实时卡片预览</summary>
+              <div className="pt-3.5">
                 <WorkCardPreview value={state.form} />
               </div>
             </details>

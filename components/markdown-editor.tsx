@@ -224,7 +224,7 @@ export function MarkdownEditor({
           type="button"
           title="语法速查"
           onClick={() => setShowHelp((v) => !v)}
-          className="flex items-center justify-center w-7 h-7 text-admin-fg-2 hover:text-white hover:bg-admin-selected rounded transition-colors"
+          className="flex items-center justify-center w-7 h-7 text-admin-fg-2 hover:text-admin-fg hover:bg-admin-raised rounded transition-colors"
         >
           <HelpCircle className="w-3.5 h-3.5" />
         </button>
@@ -269,7 +269,7 @@ export function MarkdownEditor({
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
-                className="flex items-center gap-1 px-3 py-1.5 text-xs border border-admin-line-strong hover:border-admin-fg-2 text-admin-fg-2 hover:text-white rounded-sm transition-colors"
+                className="flex items-center gap-1 px-3 py-1.5 text-xs border border-admin-line-strong hover:border-admin-fg-2 text-admin-fg-2 hover:text-admin-fg rounded-sm transition-colors"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
                 媒体库
@@ -302,11 +302,11 @@ export function MarkdownEditor({
 
       {/* 编辑区 / 预览区 */}
       {showPreview ? (
-        <div className="p-3 min-h-[120px] text-sm">
+        <div className="p-4 min-h-[120px] text-sm bg-[#0d0d10] text-white">
           {value.trim() ? (
             <MarkdownBody content={value} />
           ) : (
-            <p className="text-admin-fg-3">尚无内容可预览。</p>
+            <p className="text-neutral-500">尚无内容可预览。</p>
           )}
         </div>
       ) : (
@@ -362,7 +362,7 @@ function ToolbarBtn({
       type="button"
       title={title}
       onClick={onClick}
-      className="flex items-center justify-center w-7 h-7 text-admin-fg-2 hover:text-white hover:bg-admin-selected rounded transition-colors"
+      className="flex items-center justify-center w-7 h-7 text-admin-fg-2 hover:text-admin-fg hover:bg-admin-raised rounded transition-colors"
     >
       <Icon className="w-3.5 h-3.5" />
     </button>

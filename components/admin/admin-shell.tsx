@@ -1,32 +1,70 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
 import type { FormEvent, MouseEvent, ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Clapperboard, ExternalLink, Images, LogOut, Menu, Newspaper, PanelsTopLeft, X } from "lucide-react";
+import {
+  Clapperboard,
+  ExternalLink,
+  Home,
+  Images,
+  LogOut,
+  Menu,
+  Moon,
+  Newspaper,
+  Sun,
+  X,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { logoutAdmin } from "@/app/(admin)/dashboard/actions";
-import { ADMIN_PAGE_TRANSITION, ADMIN_SPRING, AdminMotionProvider } from "@/components/admin/admin-motion";
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  ADMIN_MORPH_TRANSITION,
+  ADMIN_PAGE_TRANSITION,
+  ADMIN_SPRING,
+  AdminMotionProvider,
+  AdminRollingNumber,
+} from "@/components/admin/admin-motion";
+import {
+  AdminWorkbenchProvider,
+  useAdminWorkbench,
+  type AdminWorkbenchInitialData,
+} from "@/components/admin/admin-workbench-context";
+import { ArticleEditor } from "@/components/admin/article-editor";
+import { HomeWorkspace } from "@/components/admin/home-workspace";
+import { MediaLibrary } from "@/components/admin/media-library";
+import { NewsWorkspace } from "@/components/admin/news-workspace";
+import { ShortPostEditor } from "@/components/admin/short-post-editor";
+import { WorkEditor } from "@/components/admin/work-editor";
+import { WorksWorkspace } from "@/components/admin/works-workspace";
+import { AdminEmptyState } from "@/components/admin/admin-empty-state";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { installUnsavedAdminHistoryGuard, type UnsavedAdminHistoryGuard } from "@/lib/admin-history-guard";
-import { ADMIN_NAV_GROUPS, getActiveAdminItem, guardAdminAction, type AdminNavItem } from "@/lib/admin-navigation";
-
-type AdminNavItemId = AdminNavItem["id"];
-
-type AdminShellProps = {
-  children: ReactNode;
-  userName?: string | null;
-};
+import {
+  ADMIN_NAV_GROUPS,
+  guardAdminAction,
+  type AdminNavItemId,
+} from "@/lib/admin-navigation";
+import { getPostKind } from "@/lib/admin-news";
+import { cn } from "@/lib/utils";
 
 type NavigationGuard = () => boolean;
 
-const adminNavigationIcons = {
+const adminNavigationIcons: Record<AdminNavItemId, typeof Clapperboard> = {
   works: Clapperboard,
   news: Newspaper,
-  settings: PanelsTopLeft,
+  home: Home,
   media: Images,
-} as const;
+};
 
 const AdminNavigationGuardContext = createContext<{
   registerNavigationGuard: (guard: NavigationGuard) => () => void;
@@ -50,6 +88,10 @@ function AdminNavigationGuardProvider({ children }: { children: ReactNode }) {
   return <AdminNavigationGuardContext.Provider value={value}>{children}</AdminNavigationGuardContext.Provider>;
 }
 
+/**
+ * Legacy compatibility hook retained for standalone editor rendering & tests.
+ * Inside AdminWorkbenchProvider, navigation guards are handled centrally via in-app Dialog.
+ */
 export function useAdminNavigationGuard(guard: NavigationGuard, isDirty = false) {
   const context = useContext(AdminNavigationGuardContext);
   const historyGuardRef = useRef<UnsavedAdminHistoryGuard | null>(null);
@@ -63,7 +105,7 @@ export function useAdminNavigationGuard(guard: NavigationGuard, isDirty = false)
   useEffect(() => context?.registerNavigationGuard(guard), [context, guard]);
 
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isDirty || !context) return;
 
     const warnBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -84,83 +126,99 @@ export function useAdminNavigationGuard(guard: NavigationGuard, isDirty = false)
       historyGuard.remove();
       if (historyGuardRef.current === historyGuard) historyGuardRef.current = null;
     };
-  }, [guard, isDirty]);
+  }, [context, guard, isDirty]);
 
   return { allowNextHistoryPop, navigateAfterRelease };
 }
 
-function useGuardedNavigation(onNavigate?: () => void) {
-  const context = useContext(AdminNavigationGuardContext);
-
-  return useCallback((event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
-    if (context && !context.confirmNavigation()) {
-      event.preventDefault();
-      return;
-    }
-    onNavigate?.();
-  }, [context, onNavigate]);
-}
-
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent";
-const iconButtonClass = `grid size-8 shrink-0 place-items-center rounded-sm text-admin-fg-3 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.95] ${focusRing}`;
+const iconButtonClass = `grid size-8 shrink-0 place-items-center rounded-md text-admin-fg-3 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.95] ${focusRing}`;
 
-function AdminNavigation({
+function WorkbenchNavigation({
   onNavigate,
-  onSelectItem,
-  optimisticItem,
   scope,
 }: {
   onNavigate?: () => void;
-  onSelectItem?: (id: AdminNavItemId) => void;
-  optimisticItem?: AdminNavItemId | null;
   scope: "desktop" | "mobile";
 }) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const activeItem = optimisticItem ?? getActiveAdminItem(pathname);
-  const handleNavigation = useGuardedNavigation(onNavigate);
+  const { route, navigate, works, posts, mediaInventory } = useAdminWorkbench();
+  const activeItem = route.section;
+
+  const counts: Record<AdminNavItemId, number | undefined> = {
+    works: works.length,
+    news: posts.length,
+    home: undefined,
+    media: mediaInventory?.count,
+  };
 
   return (
-    <nav aria-label="管理员导航" className="flex flex-col gap-4">
+    <nav aria-label="管理员导航" className="flex flex-col gap-5">
       {ADMIN_NAV_GROUPS.map((group) => (
-        <section key={group.label} aria-label={group.label} className="flex flex-col gap-0.5">
-          <h2 className="mb-1 px-2.5 text-xs text-admin-fg-3">{group.label}</h2>
+        <section key={group.label} aria-label={group.label} className="flex flex-col gap-1">
+          <h2 className="mb-1 px-2.5 font-admin-mono text-[11px] tracking-wider text-admin-fg-3">
+            {group.label}
+          </h2>
           {group.items.map((item) => {
             const Icon = adminNavigationIcons[item.id];
             const isActive = activeItem === item.id;
+            const count = counts[item.id];
 
             return (
-              <Link
+              <a
                 key={item.id}
                 href={item.href}
-                prefetch={true}
                 aria-current={isActive ? "page" : undefined}
-                onMouseEnter={() => router.prefetch(item.href)}
-                onFocus={() => router.prefetch(item.href)}
-                onClick={(event) => {
-                  handleNavigation(event);
-                  if (!event.defaultPrevented && item.id !== activeItem) {
-                    onSelectItem?.(item.id);
+                onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+                  if (
+                    event.defaultPrevented ||
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.altKey ||
+                    event.ctrlKey ||
+                    event.shiftKey
+                  ) {
+                    return;
                   }
+                  event.preventDefault();
+                  navigate(item.href);
+                  onNavigate?.();
                 }}
-                className={`relative flex h-[34px] items-center gap-2.5 rounded-sm px-2.5 text-[13px] transition-[color,transform] duration-150 active:scale-[0.985] ${focusRing} ${
+                className={cn(
+                  "relative flex h-9 items-center justify-between gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-[color,transform] duration-150 active:scale-[0.985]",
+                  focusRing,
                   isActive
-                    ? "text-white"
-                    : "text-admin-fg-2 hover:bg-admin-raised/80 hover:text-admin-fg"
-                }`}
+                    ? "text-admin-selected-fg"
+                    : "text-admin-fg-2 hover:bg-admin-raised hover:text-admin-fg",
+                )}
               >
                 {isActive ? (
                   <motion.span
                     layoutId={`admin-nav-active-${scope}`}
                     transition={ADMIN_SPRING}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-sm bg-admin-selected shadow-[inset_2px_0_0_var(--admin-accent)]"
+                    className="admin-pill-active pointer-events-none absolute inset-0 rounded-lg shadow-[inset_2.5px_0_0_var(--admin-accent)]"
                   />
                 ) : null}
-                <Icon aria-hidden="true" className={`relative z-10 size-4 transition-colors duration-150 ${isActive ? "text-admin-fg" : "text-admin-fg-3"}`} />
-                <span className="relative z-10">{item.label}</span>
-              </Link>
+                <span className="relative z-10 flex items-center gap-2.5">
+                  <Icon
+                    aria-hidden="true"
+                    className={cn(
+                      "size-4 transition-colors duration-150",
+                      isActive ? "text-admin-accent" : "text-admin-fg-3",
+                    )}
+                  />
+                  <span>{item.label}</span>
+                </span>
+                {count !== undefined ? (
+                  <AdminRollingNumber
+                    value={count}
+                    className={cn(
+                      "relative z-10 font-admin-mono text-[11px]",
+                      isActive ? "text-admin-fg-2" : "text-admin-fg-3",
+                    )}
+                  />
+                ) : null}
+              </a>
             );
           })}
         </section>
@@ -169,124 +227,363 @@ function AdminNavigation({
   );
 }
 
-function AdminAccount({ userName }: { userName?: string | null }) {
-  const context = useContext(AdminNavigationGuardContext);
-  const handleNavigation = useGuardedNavigation();
-  const handleSignOut = useCallback((event: FormEvent<HTMLFormElement>) => {
-    guardAdminAction(event, context?.confirmNavigation);
-  }, [context]);
+function WorkbenchAccountFooter({ userName }: { userName?: string | null }) {
+  const { theme, toggleTheme, confirmLeaveIfDirty, isDirty } = useAdminWorkbench();
   const name = userName?.trim() || "Admin";
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const handleSignOut = (event: FormEvent<HTMLFormElement>) => {
+    if (!isDirty) return;
+    event.preventDefault();
+    confirmLeaveIfDirty(() => {
+      formRef.current?.requestSubmit();
+    });
+  };
 
   return (
-    <div className="flex items-center gap-2 border-t border-admin-line px-1 pt-3">
-      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-sm bg-admin-selected text-xs text-admin-fg">{name[0]?.toUpperCase()}</span>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-admin-fg">{name}</span>
-      <Link href="/" onClick={handleNavigation} aria-label="查看网站" title="查看网站" className={iconButtonClass}>
-        <ExternalLink aria-hidden="true" className="size-4" />
-      </Link>
-      <form action={logoutAdmin} onSubmit={handleSignOut}>
-        <button type="submit" aria-label="退出登录" title="退出登录" className={iconButtonClass}>
-          <LogOut aria-hidden="true" className="size-4" />
-        </button>
-      </form>
+    <div className="space-y-2 border-t border-admin-line pt-3">
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={theme === "dark" ? "切换到浅色主题" : "切换到深色主题"}
+        className={cn(
+          "flex h-9 w-full items-center justify-between rounded-lg px-2.5 text-xs font-medium text-admin-fg-2 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.985]",
+          focusRing,
+        )}
+      >
+        <span className="flex items-center gap-2">
+          <AnimatePresence mode="wait" initial={false}>
+            {theme === "dark" ? (
+              <motion.span
+                key="moon"
+                initial={{ rotate: -45, opacity: 0, scale: 0.7 }}
+                animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                exit={{ rotate: 45, opacity: 0, scale: 0.7 }}
+                transition={ADMIN_MORPH_TRANSITION}
+                className="inline-flex"
+              >
+                <Moon aria-hidden="true" className="size-3.5 text-admin-accent" />
+              </motion.span>
+            ) : (
+              <motion.span
+                key="sun"
+                initial={{ rotate: 45, opacity: 0, scale: 0.7 }}
+                animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                exit={{ rotate: -45, opacity: 0, scale: 0.7 }}
+                transition={ADMIN_MORPH_TRANSITION}
+                className="inline-flex"
+              >
+                <Sun aria-hidden="true" className="size-3.5 text-admin-accent" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+          <span>{theme === "dark" ? "深色工作台" : "浅色工作台"}</span>
+        </span>
+        <span className="font-admin-mono text-[10px] text-admin-fg-3">
+          {theme === "dark" ? "DARK" : "LIGHT"}
+        </span>
+      </button>
+
+      <div className="flex items-center gap-2 px-1">
+        <span
+          aria-hidden="true"
+          className="grid size-7 shrink-0 place-items-center rounded-md bg-admin-raised font-admin-mono text-xs font-medium text-admin-fg ring-1 ring-admin-line"
+        >
+          {name[0]?.toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-admin-fg">
+          {name}
+        </span>
+        <Link
+          href="/"
+          aria-label="查看网站"
+          title="查看网站"
+          className={iconButtonClass}
+          onClick={(event) => {
+            guardAdminAction(event, () => {
+              if (!isDirty) return true;
+              confirmLeaveIfDirty(() => {
+                window.location.href = "/";
+              });
+              return false;
+            });
+          }}
+        >
+          <ExternalLink aria-hidden="true" className="size-4" />
+        </Link>
+        <form ref={formRef} action={logoutAdmin} onSubmit={handleSignOut}>
+          <button type="submit" aria-label="退出登录" title="退出登录" className={iconButtonClass}>
+            <LogOut aria-hidden="true" className="size-4" />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
 
-export function AdminShell({ children, userName }: AdminShellProps) {
-  const pathname = usePathname();
+function WorkbenchViewport() {
+  const { route, works, posts, navigate } = useAdminWorkbench();
+
+  let viewKey = route.section as string;
+  let content: ReactNode = null;
+
+  if (route.section === "works") {
+    if (route.view === "create") {
+      viewKey = "works:create";
+      content = <WorkEditor key="work-create" mode="create" />;
+    } else if (route.view === "edit") {
+      viewKey = `works:edit:${route.id}`;
+      const work = works.find((item) => item.id === route.id);
+      content = work ? (
+        <WorkEditor key={work.id} mode="edit" initialWork={work} />
+      ) : (
+        <AdminEmptyState
+          icon={Clapperboard}
+          title="未找到该作品"
+          description="它可能已被删除，或链接地址不正确。"
+          action={
+            <Button type="button" size="sm" onClick={() => navigate("/dashboard/works")}>
+              返回作品列表
+            </Button>
+          }
+        />
+      );
+    } else {
+      viewKey = "works:list";
+      content = <WorksWorkspace initialReorder={route.reorder} />;
+    }
+  } else if (route.section === "news") {
+    if (route.view === "create") {
+      viewKey = `news:create:${route.kind}`;
+      content =
+        route.kind === "article" ? (
+          <ArticleEditor key="article-create" />
+        ) : (
+          <ShortPostEditor key="short-create" />
+        );
+    } else if (route.view === "edit") {
+      viewKey = `news:edit:${route.id}`;
+      const post = posts.find((item) => item.id === route.id);
+      content = post ? (
+        getPostKind(post) === "article" ? (
+          <ArticleEditor key={post.id} initialPost={post} />
+        ) : (
+          <ShortPostEditor key={post.id} initialPost={post} />
+        )
+      ) : (
+        <AdminEmptyState
+          icon={Newspaper}
+          title="未找到该内容"
+          description="它可能已被删除，或链接地址不正确。"
+          action={
+            <Button type="button" size="sm" onClick={() => navigate("/dashboard/news")}>
+              返回动态列表
+            </Button>
+          }
+        />
+      );
+    } else {
+      viewKey = "news:list";
+      content = <NewsWorkspace />;
+    }
+  } else if (route.section === "home") {
+    viewKey = "home";
+    content = <HomeWorkspace />;
+  } else if (route.section === "media") {
+    viewKey = "media";
+    content = <MediaLibrary />;
+  }
+
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={viewKey}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -4 }}
+        transition={ADMIN_PAGE_TRANSITION}
+        className="min-w-0"
+      >
+        {content}
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+
+function WorkbenchFrame({ userName, children }: { userName?: string | null; children?: ReactNode }) {
+  const {
+    theme,
+    route,
+    navigate,
+    pendingLeave,
+    cancelPendingLeave,
+    confirmPendingLeave,
+  } = useAdminWorkbench();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [pendingNav, setPendingNav] = useState<{ from: string; item: AdminNavItemId } | null>(null);
-  const optimisticItem = pendingNav && pendingNav.from === pathname ? pendingNav.item : null;
-  const isNavigating = optimisticItem !== null && optimisticItem !== getActiveAdminItem(pathname);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setMobileNavigationOpen(false));
     return () => cancelAnimationFrame(frame);
-  }, [pathname]);
-
-  function handleSelectNavItem(item: AdminNavItemId) {
-    setPendingNav({ from: pathname, item });
-  }
+  }, [route]);
 
   function handleMobileNavigationChange(open: boolean) {
     setMobileNavigationOpen(open);
     if (!open) requestAnimationFrame(() => triggerRef.current?.focus());
   }
 
-  return <AdminMotionProvider><AdminNavigationGuardProvider>
-    <div data-admin-theme className="min-h-screen bg-admin-canvas text-admin-fg [--admin-sidebar-width:12.5rem]">
-      <AnimatePresence>
-        {isNavigating ? (
-          <motion.div
-            key="admin-nav-progress"
-            aria-hidden="true"
-            initial={{ scaleX: 0, opacity: 0.9 }}
-            animate={{ scaleX: 0.78, opacity: 1 }}
-            exit={{ scaleX: 1, opacity: 0 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="pointer-events-none fixed top-0 right-0 left-0 z-50 h-0.5 origin-left bg-admin-accent shadow-[0_0_10px_var(--admin-accent)] md:left-[var(--admin-sidebar-width)]"
-          />
-        ) : null}
-      </AnimatePresence>
-
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-admin-line bg-admin-panel px-2.5 py-4 md:flex">
-        <AdminBrand className="mb-7 px-2.5" />
-        <AdminNavigation scope="desktop" optimisticItem={optimisticItem} onSelectItem={handleSelectNavItem} />
-        <div className="mt-auto"><AdminAccount userName={userName} /></div>
+  return (
+    <div
+      data-admin-theme={theme}
+      className="min-h-screen bg-admin-canvas text-admin-fg transition-colors duration-200 [--admin-sidebar-width:14rem]"
+    >
+      {/* Desktop Sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-admin-line bg-admin-panel px-3 py-5 transition-colors duration-200 md:flex">
+        <AdminBrand className="mb-7 px-2" onClick={() => navigate("/dashboard/works")} />
+        <WorkbenchNavigation scope="desktop" />
+        <div className="mt-auto">
+          <WorkbenchAccountFooter userName={userName} />
+        </div>
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-admin-line bg-admin-panel/95 px-4 backdrop-blur md:hidden">
-        <AdminBrand />
+      {/* Mobile Header + Drawer */}
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-admin-line bg-admin-panel/95 px-4 backdrop-blur-md md:hidden">
+        <AdminBrand onClick={() => navigate("/dashboard/works")} />
         <Dialog open={mobileNavigationOpen} onOpenChange={handleMobileNavigationChange}>
           <DialogTrigger
             ref={triggerRef}
             aria-label="打开管理员导航"
-            className={`grid size-10 place-items-center rounded-sm text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
+            className={`grid size-10 place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
           >
             <Menu aria-hidden="true" className="size-5" />
           </DialogTrigger>
-          <DialogContent showCloseButton={false} className="inset-y-0 left-0 h-dvh content-start w-[min(20rem,calc(100%-3rem))] max-w-none translate-x-0 translate-y-0 rounded-none border-r border-admin-line bg-admin-panel px-2.5 py-4 text-admin-fg ring-0 sm:max-w-none">
-            <div className="mb-7 flex items-center justify-between px-2.5">
-              <DialogTitle className="font-pixel text-[1.2rem] leading-none text-white">nonacola3</DialogTitle>
-              <DialogClose aria-label="关闭管理员导航" className={`grid size-10 place-items-center rounded-sm text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}>
+          <DialogContent
+            showCloseButton={false}
+            className="inset-y-0 left-0 h-dvh content-start w-[min(20rem,calc(100%-3rem))] max-w-none translate-x-0 translate-y-0 rounded-none border-r border-admin-line bg-admin-panel px-3 py-5 text-admin-fg ring-0 sm:max-w-none"
+          >
+            <div className="mb-7 flex items-center justify-between px-2">
+              <DialogTitle className="font-pixel text-[1.25rem] leading-none text-admin-fg">
+                nonacola3
+              </DialogTitle>
+              <DialogClose
+                aria-label="关闭管理员导航"
+                className={`grid size-10 place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
+              >
                 <X aria-hidden="true" className="size-5" />
               </DialogClose>
             </div>
-            <AdminNavigation scope="mobile" optimisticItem={optimisticItem} onSelectItem={handleSelectNavItem} onNavigate={() => setMobileNavigationOpen(false)} />
-            <div className="absolute right-2.5 bottom-4 left-2.5"><AdminAccount userName={userName} /></div>
+            <WorkbenchNavigation
+              scope="mobile"
+              onNavigate={() => setMobileNavigationOpen(false)}
+            />
+            <div className="absolute right-3 bottom-5 left-3">
+              <WorkbenchAccountFooter userName={userName} />
+            </div>
           </DialogContent>
         </Dialog>
       </header>
 
-      <main className="min-w-0 px-4 py-6 md:ml-[var(--admin-sidebar-width)] md:px-6 md:py-8 lg:px-8">
-        <motion.div
-          key={pathname}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={ADMIN_PAGE_TRANSITION}
-          className="min-w-0"
-        >
+      {/* Unified Full-Width 2K-Ready Canvas */}
+      <main className="min-w-0 px-4 py-6 md:ml-[var(--admin-sidebar-width)] md:px-6 md:py-7 lg:px-8">
+        <div className="mx-auto w-full max-w-[90rem]">
+          <WorkbenchViewport />
           {children}
-        </motion.div>
+        </div>
       </main>
+
+      {/* In-App Unsaved Changes Confirmation Dialog (replaces blocking window.confirm) */}
+      <Dialog
+        open={Boolean(pendingLeave)}
+        onOpenChange={(open) => {
+          if (!open) cancelPendingLeave();
+        }}
+      >
+        <DialogContent className="rounded-xl bg-admin-panel text-admin-fg ring-admin-line sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>放弃未保存的更改？</DialogTitle>
+            <DialogDescription>
+              当前页面有尚未保存的修改，离开后这些更改将会丢失。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="border-admin-line bg-admin-raised/50">
+            <Button type="button" variant="outline" size="sm" onClick={cancelPendingLeave}>
+              继续编辑
+            </Button>
+            <Button type="button" variant="destructive" size="sm" onClick={confirmPendingLeave}>
+              放弃更改
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
-  </AdminNavigationGuardProvider></AdminMotionProvider>;
+  );
 }
 
-function AdminBrand({ className = "" }: { className?: string }) {
-  const handleNavigation = useGuardedNavigation();
-
+export function AdminWorkbenchShell({
+  initialData,
+  userName,
+  children,
+}: {
+  initialData: AdminWorkbenchInitialData;
+  userName?: string | null;
+  children?: ReactNode;
+}) {
   return (
-    <Link
-      href="/dashboard"
-      onClick={handleNavigation}
+    <AdminMotionProvider>
+      <AdminWorkbenchProvider initialData={initialData}>
+        <WorkbenchFrame userName={userName}>{children}</WorkbenchFrame>
+      </AdminWorkbenchProvider>
+    </AdminMotionProvider>
+  );
+}
+
+export function AdminShell({
+  children,
+  userName,
+}: {
+  children: ReactNode;
+  userName?: string | null;
+}) {
+  return (
+    <AdminMotionProvider>
+      <AdminNavigationGuardProvider>
+        <div
+          data-admin-theme="dark"
+          className="min-h-screen bg-admin-canvas text-admin-fg [--admin-sidebar-width:14rem]"
+        >
+          <main className="min-w-0 px-4 py-6 md:ml-[var(--admin-sidebar-width)] md:px-6 md:py-8 lg:px-8">
+            <div className="mx-auto w-full max-w-[90rem]">{children}</div>
+          </main>
+          <span className="sr-only">{userName}</span>
+        </div>
+      </AdminNavigationGuardProvider>
+    </AdminMotionProvider>
+  );
+}
+
+function AdminBrand({
+  className = "",
+  onClick,
+}: {
+  className?: string;
+  onClick?: () => void;
+}) {
+  return (
+    <a
+      href="/dashboard/works"
+      onClick={(event) => {
+        if (onClick && !event.metaKey && !event.ctrlKey && !event.shiftKey && event.button === 0) {
+          event.preventDefault();
+          onClick();
+        }
+      }}
       aria-label="nonacola3 管理后台首页"
-      className={`inline-flex min-h-10 flex-col justify-center rounded-sm ${focusRing} ${className}`}
+      className={cn("inline-flex min-h-10 flex-col justify-center rounded-md", focusRing, className)}
     >
-      <span className="block font-pixel text-[1.2rem] leading-none text-white">nonacola3</span>
-      <span className="mt-1 block text-xs text-admin-fg-3">管理后台</span>
-    </Link>
+      <span className="block font-pixel text-[1.25rem] leading-none text-admin-fg">nonacola3</span>
+      <span className="mt-1 block font-admin-mono text-[10px] tracking-[0.2em] text-admin-fg-3">
+        STUDIO
+      </span>
+    </a>
   );
 }

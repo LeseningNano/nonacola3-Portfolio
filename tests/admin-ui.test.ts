@@ -14,10 +14,10 @@ import { MediaLibrary } from "../components/admin/media-library";
 import DashboardLoading from "../app/(admin)/dashboard/loading";
 import { ADMIN_NAV_GROUPS, formatAdminDate } from "../lib/admin-navigation";
 
-test("admin navigation groups content, page media, and library by responsibility", () => {
+test("admin navigation groups content and site modules into four clean workspaces", () => {
   assert.deepEqual(
     ADMIN_NAV_GROUPS.map((group) => [group.label, group.items.map((item) => item.label)]),
-    [["内容", ["作品", "News"]], ["网站", ["页面媒体"]], ["资源", ["媒体库"]]],
+    [["内容", ["作品", "动态"]], ["站点", ["首页", "媒体库"]]],
   );
 });
 
@@ -66,7 +66,7 @@ test("admin editors retain visible focus and mobile sticky offsets", () => {
   const menu = readFileSync(new URL("../components/ui/menu.tsx", import.meta.url), "utf8");
 
   assert.match(header, /top-14/);
-  assert.match(header, /md:top-0/);
+  assert.match(header, /md:top-3/);
   assert.match(menu, /focus:/);
   assert.match(menu, /outline-none/);
 });
@@ -182,7 +182,7 @@ test("page header descriptions use the body font rather than the mono meta line"
 
 test("the mobile navigation drawer stacks its content from the top", () => {
   const shell = readFileSync(new URL("../components/admin/admin-shell.tsx", import.meta.url), "utf8");
-  const drawer = shell.match(/<DialogContent showCloseButton=\{false\} className="([^"]+)"/)?.[1] ?? "";
+  const drawer = shell.match(/<DialogContent[\s\S]*?showCloseButton=\{false\}[\s\S]*?className="([^"]+)"/)?.[1] ?? "";
   // Dialog 基础样式是 grid；满屏高度下不加 content-start 会把行拉伸、内容下沉
   assert.match(drawer, /\bcontent-start\b/);
   assert.match(drawer, /\bh-dvh\b/);

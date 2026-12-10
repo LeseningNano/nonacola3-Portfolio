@@ -621,7 +621,7 @@ test("Media library uses the shared toolbar, an auto-filling tile grid, and one 
   const source = readFileSync(new URL("../components/admin/media-library.tsx", import.meta.url), "utf8");
 
   assert.match(source, /AdminToolbar/);
-  assert.match(source, /grid-cols-\[repeat\(auto-fill,minmax\(12\.5rem,1fr\)\)\]/);
+  assert.match(source, /grid-cols-\[repeat\(auto-fill,minmax\(14rem,1fr\)\)\]/);
   assert.match(source, /useMediaUpload/);
   assert.match(source, /openFilePicker/);
   assert.match(source, /font-admin-mono/);

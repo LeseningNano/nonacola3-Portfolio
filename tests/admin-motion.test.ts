@@ -5,24 +5,32 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   AdminConfirmDeleteButton,
+  AdminCopyButton,
   AdminMotionProvider,
   AdminRollingNumber,
 } from "../components/admin/admin-motion";
+import { parseAdminRoute } from "../lib/admin-navigation";
 
 const read = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), "utf8");
 
-test("AdminMotionProvider respects OS reduced motion and AdminRollingNumber renders SSR digits", () => {
+test("AdminMotionProvider respects OS reduced motion and SSR primitives render cleanly", () => {
   const source = read("components/admin/admin-motion.tsx");
   assert.match(source, /reducedMotion="user"/);
 
   const markup = renderToStaticMarkup(
-    createElement(AdminMotionProvider, null, createElement(AdminRollingNumber, { value: 21 })),
+    createElement(
+      AdminMotionProvider,
+      null,
+      createElement(AdminRollingNumber, { value: 21 }),
+      createElement(AdminCopyButton, { value: "https://example.com/a.webp" }),
+    ),
   );
   assert.match(markup, /tabular-nums/);
   assert.match(markup, />21</);
+  assert.match(markup, />复制</);
 });
 
-test("AdminConfirmDeleteButton renders accessible idle control without blocking window.confirm", () => {
+test("AdminConfirmDeleteButton and redesigned workspaces ban window.confirm and popLayout", () => {
   const markup = renderToStaticMarkup(
     createElement(AdminConfirmDeleteButton, {
       ariaLabel: "删除 uploads/test.webp",
@@ -34,8 +42,8 @@ test("AdminConfirmDeleteButton renders accessible idle control without blocking 
 
   for (const file of [
     "components/admin/media-library.tsx",
-    "components/admin/works-list.tsx",
-    "components/admin/news-list.tsx",
+    "components/admin/works-workspace.tsx",
+    "components/admin/news-workspace.tsx",
   ]) {
     const source = read(file);
     assert.doesNotMatch(source, /window\.confirm/, `${file} should use inline confirmation instead of window.confirm`);
@@ -44,26 +52,35 @@ test("AdminConfirmDeleteButton renders accessible idle control without blocking 
   }
 });
 
-test("Admin navigation uses optimistic spring indicators, hover prefetch, progress line, and page transitions", () => {
+test("parseAdminRoute resolves canonical SPA workbench routes and legacy aliases", () => {
+  assert.deepEqual(parseAdminRoute("/dashboard/works"), { section: "works", view: "list", reorder: false });
+  assert.deepEqual(parseAdminRoute("/dashboard/works", "?reorder=1"), { section: "works", view: "list", reorder: true });
+  assert.deepEqual(parseAdminRoute("/dashboard/works/order"), { section: "works", view: "list", reorder: true });
+  assert.deepEqual(parseAdminRoute("/dashboard/works/new"), { section: "works", view: "create" });
+  assert.deepEqual(parseAdminRoute("/dashboard/works/w1/edit"), { section: "works", view: "edit", id: "w1" });
+  assert.deepEqual(parseAdminRoute("/dashboard/news"), { section: "news", view: "list" });
+  assert.deepEqual(parseAdminRoute("/dashboard/news/new", "?type=article"), { section: "news", view: "create", kind: "article" });
+  assert.deepEqual(parseAdminRoute("/dashboard/news/new", "?type=short"), { section: "news", view: "create", kind: "short" });
+  assert.deepEqual(parseAdminRoute("/dashboard/news/p1/edit"), { section: "news", view: "edit", id: "p1" });
+  assert.deepEqual(parseAdminRoute("/dashboard/home"), { section: "home" });
+  assert.deepEqual(parseAdminRoute("/dashboard/settings"), { section: "home" });
+  assert.deepEqual(parseAdminRoute("/dashboard/media"), { section: "media" });
+});
+
+test("AdminWorkbenchShell uses unified 90rem canvas, dual theme toggle, and 0ms SPA viewport transitions", () => {
   const shell = read("components/admin/admin-shell.tsx");
   assert.match(shell, /AdminMotionProvider/);
+  assert.match(shell, /AdminWorkbenchProvider/);
+  assert.match(shell, /data-admin-theme=\{theme\}/);
+  assert.match(shell, /toggleTheme/);
+  assert.match(shell, /max-w-\[90rem\]/);
   assert.match(shell, /layoutId=\{`admin-nav-active-\$\{scope\}`\}/);
-  assert.match(shell, /router\.prefetch\(item\.href\)/);
-  assert.match(shell, /optimisticItem/);
-  assert.match(shell, /key="admin-nav-progress"/);
-  assert.match(shell, /key=\{pathname\}/);
+  assert.match(shell, /放弃未保存的更改/);
 
   const filters = read("components/admin/admin-filter-group.tsx");
   assert.match(filters, /useId\(\)/);
   assert.match(filters, /layoutId=\{`admin-filter-pill-\$\{groupId\}`\}/);
   assert.match(filters, /AdminRollingNumber/);
-});
-
-test("WorkOrderEditor animates row reordering and dirty bar with spring physics", () => {
-  const source = read("components/admin/work-order-editor.tsx");
-  assert.match(source, /motion\.li/);
-  assert.match(source, /layoutId="work-order-insertion-line"/);
-  assert.match(source, /key="order-dirty-bar"/);
 });
 
 test("motion package is strictly isolated to admin components and never imported by public routes or shared UI primitives", () => {

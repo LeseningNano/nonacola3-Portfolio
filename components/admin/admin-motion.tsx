@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { Check, Loader2, Trash2, X } from "lucide-react";
+import { Check, Copy, Loader2, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** Snappy, interruptible spring for indicators, toggles, and micro-morphs. */
@@ -196,5 +196,74 @@ export function AdminConfirmDeleteButton({
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+/**
+ * Tactile copy button with inline Check/Copy morph (inspired by @dev_ya reel).
+ */
+export function AdminCopyButton({
+  value,
+  ariaLabel = "复制链接",
+  className,
+}: {
+  value: string;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable in insecure context
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void handleCopy()}
+      aria-label={copied ? "已复制" : ariaLabel}
+      title={copied ? "已复制" : ariaLabel}
+      className={cn(
+        "inline-flex h-7 items-center gap-1 rounded-sm px-2 text-xs transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent",
+        copied
+          ? "bg-admin-success/15 text-admin-success-text"
+          : "text-admin-fg-3 hover:bg-admin-raised hover:text-admin-fg",
+        className,
+      )}
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        {copied ? (
+          <motion.span
+            key="copied"
+            initial={{ opacity: 0, scale: 0.88 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.88 }}
+            transition={ADMIN_MORPH_TRANSITION}
+            className="inline-flex items-center gap-1"
+          >
+            <Check aria-hidden="true" className="size-3" />
+            <span>已复制</span>
+          </motion.span>
+        ) : (
+          <motion.span
+            key="copy"
+            initial={{ opacity: 0, scale: 0.88 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.88 }}
+            transition={ADMIN_MORPH_TRANSITION}
+            className="inline-flex items-center gap-1"
+          >
+            <Copy aria-hidden="true" className="size-3" />
+            <span>复制</span>
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </button>
   );
 }

@@ -19,7 +19,7 @@ export function AdminSearch({ id, label, value, placeholder, onChange }: {
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 w-full min-w-0 rounded-sm border border-admin-line-strong bg-admin-raised pr-2.5 pl-8 text-[13px] text-admin-fg placeholder:text-admin-fg-3 focus:border-admin-accent focus:outline-none"
+        className="h-8 w-full min-w-0 rounded-lg border border-admin-line bg-admin-raised pr-2.5 pl-8 text-[13px] text-admin-fg placeholder:text-admin-fg-3 transition-colors focus:border-admin-accent focus:bg-admin-panel focus:outline-none"
       />
     </div>
   );

@@ -4,7 +4,7 @@ export default function Loading() {
   return (
     // 300ms 后才淡入：快速切换时不闪骨架屏（见 globals.css .admin-loading-delay）
     <div className="admin-loading-delay">
-      <div className="mx-auto max-w-[75rem] space-y-4">
+      <div className="mx-auto max-w-[90rem] space-y-4">
         <div aria-hidden="true" className="flex flex-wrap items-end justify-between gap-3 pb-2">
           <div className="space-y-2">
             <div className="h-7 w-32 rounded-sm bg-admin-raised" />

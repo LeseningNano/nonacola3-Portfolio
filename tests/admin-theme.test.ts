@@ -5,16 +5,18 @@ import test from "node:test";
 const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
 
-test("admin palette is defined once with the approved values", () => {
+test("admin palette defines dark and light dual themes with utility mappings", () => {
   for (const [name, value] of [
-    ["canvas", "#0b0b0c"], ["panel", "#111113"], ["raised", "#16161a"], ["selected", "#1c1c21"],
-    ["line", "#222227"], ["line-strong", "#2e2e35"], ["fg", "#ededee"], ["fg-2", "#a1a1a8"],
-    ["fg-3", "#7a7a83"], ["accent", "#ff5a1f"], ["accent-fg", "#1a0800"], ["accent-text", "#ff8a5c"],
-    ["success", "#3ecf8e"], ["success-text", "#5fd49a"], ["danger", "#f2555a"],
+    ["canvas", "#09090b"], ["panel", "#111114"], ["raised", "#18181c"], ["selected", "#232329"],
+    ["line", "#232329"], ["line-strong", "#32323b"], ["fg", "#f4f4f5"], ["fg-2", "#a1a1aa"],
+    ["fg-3", "#71717a"], ["accent", "#ff5a1f"], ["accent-fg", "#ffffff"], ["accent-text", "#ff8a5c"],
+    ["success", "#34d399"], ["success-text", "#4ade80"], ["danger", "#f43f5e"],
   ]) {
     assert.match(css, new RegExp(`--admin-${name}:\\s*${value};`), name);
     assert.match(css, new RegExp(`--color-admin-${name}:\\s*var\\(--admin-${name}\\);`), `${name} utility`);
   }
+  assert.match(css, /\[data-admin-theme="light"\]/);
+  assert.match(css, /--admin-canvas:\s*#f4f4f6;/);
   assert.match(css, /--font-pixel:\s*var\(--font-bitcount\)/);
   assert.match(css, /--font-admin-mono:\s*var\(--font-jetbrains-mono\)/);
 });
@@ -24,7 +26,7 @@ test("shadcn overrides only apply while an admin surface is mounted", () => {
   for (const variable of ["--primary", "--primary-foreground", "--border", "--input", "--ring", "--popover", "--muted-foreground", "--destructive"]) {
     assert.match(scoped, new RegExp(`${variable}:`), variable);
   }
-  assert.match(scoped, /--primary:\s*#ff5a1f;/);
+  assert.match(scoped, /--primary:\s*var\(--admin-accent\);/);
   const dark = css.match(/\.dark\s*\{([^}]+)\}/)?.[1] ?? "";
   assert.doesNotMatch(dark, /ff5a1f/);
 });
