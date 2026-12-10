@@ -454,6 +454,7 @@ export function HomeWorkspace() {
             label="Hero 背景视频"
             kind="video"
             accept="video/mp4,video/webm"
+            videoPreset="hero"
             size="large"
             value={value.videoUrl}
             disabled={saving || capturing}

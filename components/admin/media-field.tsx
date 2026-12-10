@@ -8,6 +8,7 @@ import { MediaPickerDialog } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { describeMediaSource, type MediaSource } from "@/lib/admin-media-source";
+import type { VideoCompressionPreset } from "@/lib/compress-video";
 import { cn } from "@/lib/utils";
 
 type MediaKind = "image" | "video";
@@ -28,6 +29,7 @@ export type MediaFieldProps = {
   badge?: ReactNode;
   description?: ReactNode;
   previewPoster?: string;
+  videoPreset?: VideoCompressionPreset;
   actions?: ReactNode;
 };
 
@@ -52,6 +54,7 @@ export function MediaField({
   badge,
   description,
   previewPoster,
+  videoPreset,
   actions,
 }: MediaFieldProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -129,6 +132,7 @@ export function MediaField({
       <MediaPickerDialog
         kind={kind}
         accept={accept}
+        defaultVideoPreset={videoPreset}
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         value={value}

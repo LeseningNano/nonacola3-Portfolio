@@ -20,6 +20,7 @@
     "lucide-react": "^1.17.0",
     "mdast-util-from-markdown": "^2.0.3",
     "mdast-util-gfm": "^3.1.0",
+    "mediabunny": "^1.66.6",
     "micromark-extension-gfm": "^3.0.0",
     "motion": "^15.0.2",
     "next": "16.2.9",

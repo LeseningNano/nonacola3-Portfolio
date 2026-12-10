@@ -56,7 +56,8 @@ test("upload preparation keeps GIF, larger conversion, and unsupported browser o
 
 test("admin upload sends the prepared file and uses its extension for the Blob pathname", () => {
   const source = readFileSync(new URL("../components/admin/media-picker.tsx", import.meta.url), "utf8");
-  assert.match(source, /const uploadFile = await prepareMediaUploadFile\(file, kind\)/);
+  assert.match(source, /uploadFile = await prepareMediaUploadFile\(file, kind\)/);
+  assert.match(source, /compressVideoFile\(file/);
   assert.match(source, /const safeName = uploadFile\.name/);
   assert.match(source, /body:\s*JSON\.stringify\(\{\s*pathname,\s*contentType,\s*size:\s*uploadFile\.size\s*\}\)/);
   assert.match(source, /await putFileWithProgress\(\s*signed\.uploadUrl,\s*uploadFile,/);

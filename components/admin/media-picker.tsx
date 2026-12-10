@@ -3,8 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- Blob media is user-managed and may use arbitrary public hosts. */
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { Loader2, Upload } from "lucide-react";
+import { Loader2, Sparkles, Upload } from "lucide-react";
 import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
+import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,11 +15,25 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { MediaFile } from "@/lib/admin-media";
-import { cn } from "@/lib/utils";
+import {
+  buildCompressionSummary,
+  compressVideoFile,
+  VIDEO_COMPRESSION_PRESETS,
+  type VideoCompressionPreset,
+  type VideoCompressionResult,
+} from "@/lib/compress-video";
 import { prepareMediaUploadFile } from "@/lib/optimize-thumbnail";
+import { cn } from "@/lib/utils";
 
 export type BlobFile = Pick<MediaFile, "url" | "pathname" | "size" | "sizeMB" | "references">;
 type MediaKind = "image" | "video";
+export type UploadMediaPhase = "compressing" | "uploading";
+
+export type UploadMediaOptions = {
+  videoPreset?: VideoCompressionPreset;
+  onPhaseChange?: (phase: UploadMediaPhase) => void;
+  onCompressionComplete?: (result: VideoCompressionResult) => void;
+};
 
 const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|gif)$/i;
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|avi|m4v|ogv)$/i;
@@ -36,6 +51,8 @@ const MIME_TYPE_BY_EXTENSION: Record<string, string> = {
   ".m4v": "video/x-m4v",
   ".ogv": "video/ogg",
 };
+
+const VIDEO_PRESET_ORDER: VideoCompressionPreset[] = ["hero", "standard", "original"];
 
 function matchesKind(file: BlobFile, kind: MediaKind) {
   const pathname = file.pathname.split(/[?#]/, 1)[0] ?? "";
@@ -96,14 +113,39 @@ function putFileWithProgress(
   });
 }
 
-export async function uploadMediaFile(file: File, kind: MediaKind, acceptedTypes: string | undefined, onProgress: (percentage: number) => void): Promise<string> {
+export async function uploadMediaFile(
+  file: File,
+  kind: MediaKind,
+  acceptedTypes: string | undefined,
+  onProgress: (percentage: number) => void,
+  options?: UploadMediaOptions,
+): Promise<string> {
   const validMime = kind === "image" ? IMAGE_MIME_TYPES.includes(file.type) : file.type.startsWith("video/");
   const allowedByCaller = !acceptedTypes || acceptedTypes.split(",").map((type) => type.trim()).includes(file.type);
   if (!validMime || !allowedByCaller) {
     throw new Error(kind === "image" ? "请选择 JPEG、PNG、WebP 或 GIF 图片" : "请选择视频文件");
   }
 
-  const uploadFile = await prepareMediaUploadFile(file, kind);
+  let uploadFile: File;
+  if (kind === "video") {
+    const videoPreset = options?.videoPreset ?? "standard";
+    if (videoPreset !== "original") {
+      options?.onPhaseChange?.("compressing");
+      onProgress(0);
+    }
+    const compression = await compressVideoFile(file, {
+      preset: videoPreset,
+      onProgress,
+    });
+    uploadFile = compression.file;
+    options?.onCompressionComplete?.(compression);
+  } else {
+    uploadFile = await prepareMediaUploadFile(file, kind);
+  }
+
+  options?.onPhaseChange?.("uploading");
+  onProgress(0);
+
   const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
   const pathname = `uploads/work-${kind}-${Date.now()}-${safeName}`;
   const contentType = uploadFile.type || (kind === "image" ? "image/webp" : "video/mp4");
@@ -138,13 +180,15 @@ export type MediaUploadOptions = {
   kind: MediaKind;
   label: string;
   accept?: string;
-  onUploaded: (url: string) => void;
+  videoPreset?: VideoCompressionPreset;
+  onUploaded: (url: string, meta?: { compressionSummary: string | null }) => void;
 };
 
-export function useMediaUpload({ kind, label, accept, onUploaded }: MediaUploadOptions) {
+export function useMediaUpload({ kind, label, accept, videoPreset, onUploaded }: MediaUploadOptions) {
   const workbench = useOptionalAdminWorkbench();
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [phase, setPhase] = useState<UploadMediaPhase | null>(null);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
@@ -152,16 +196,25 @@ export function useMediaUpload({ kind, label, accept, onUploaded }: MediaUploadO
     const file = event.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setPhase(kind === "video" && (videoPreset ?? "standard") !== "original" ? "compressing" : "uploading");
     setProgress(0);
     setError(null);
+    let compressionSummary: string | null = null;
     try {
-      const url = await uploadMediaFile(file, kind, accept, setProgress);
+      const url = await uploadMediaFile(file, kind, accept, setProgress, {
+        videoPreset,
+        onPhaseChange: setPhase,
+        onCompressionComplete: (result) => {
+          compressionSummary = buildCompressionSummary(result);
+        },
+      });
       void workbench?.refreshMediaInventory({ silent: true });
-      onUploaded(url);
+      onUploaded(url, { compressionSummary });
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "上传失败，请重试");
     } finally {
       setUploading(false);
+      setPhase(null);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
@@ -180,18 +233,36 @@ export function useMediaUpload({ kind, label, accept, onUploaded }: MediaUploadO
 
   const openFilePicker = useCallback(() => inputRef.current?.click(), []);
 
-  return { input, openFilePicker, uploading, progress, error };
+  return { input, openFilePicker, uploading, phase, progress, error };
 }
 
-export function MediaUploadButton({ kind, label, accept, disabled = false, onUploaded, className }: MediaUploadOptions & { disabled?: boolean; className?: string }) {
-  const { input, openFilePicker, uploading, progress, error } = useMediaUpload({ kind, label, accept, onUploaded });
+export function formatUploadProgressLabel(phase: UploadMediaPhase | null, progress: number): string {
+  return phase === "compressing" ? `压缩中 ${progress}%` : `上传中 ${progress}%`;
+}
+
+export function MediaUploadButton({
+  kind,
+  label,
+  accept,
+  videoPreset,
+  disabled = false,
+  onUploaded,
+  className,
+}: MediaUploadOptions & { disabled?: boolean; className?: string }) {
+  const { input, openFilePicker, uploading, phase, progress, error } = useMediaUpload({
+    kind,
+    label,
+    accept,
+    videoPreset,
+    onUploaded,
+  });
 
   return (
     <div className="space-y-1.5">
       {input}
       <Button type="button" size="sm" variant="outline" disabled={disabled || uploading} onClick={openFilePicker} className={className}>
         {uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
-        {uploading ? `上传中 ${progress}%` : label}
+        {uploading ? formatUploadProgressLabel(phase, progress) : label}
       </Button>
       {error ? <p role="alert" className="max-w-60 text-xs text-admin-danger">{error}</p> : null}
     </div>
@@ -201,18 +272,40 @@ export function MediaUploadButton({ kind, label, accept, disabled = false, onUpl
 export type MediaPickerDialogProps = {
   kind: MediaKind;
   accept?: string;
+  defaultVideoPreset?: VideoCompressionPreset;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   value: string;
   onSelect: (url: string) => void;
 };
 
-export function MediaPickerDialog({ kind, accept, open, onOpenChange, value, onSelect }: MediaPickerDialogProps) {
+export function MediaPickerDialog({
+  kind,
+  accept,
+  defaultVideoPreset = "standard",
+  open,
+  onOpenChange,
+  value,
+  onSelect,
+}: MediaPickerDialogProps) {
+  const { success: toastSuccess } = useToast();
   const [files, setFiles] = useState<BlobFile[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [videoPreset, setVideoPreset] = useState<VideoCompressionPreset>(defaultVideoPreset);
   const kindLabel = kind === "image" ? "图片" : "视频";
-  const upload = useMediaUpload({ kind, accept, label: `上传${kindLabel}`, onUploaded: onSelect });
+  const upload = useMediaUpload({
+    kind,
+    accept,
+    videoPreset: kind === "video" ? videoPreset : undefined,
+    label: `上传${kindLabel}`,
+    onUploaded: (url, meta) => {
+      if (meta?.compressionSummary) {
+        toastSuccess(`视频上传完成 · ${meta.compressionSummary}`);
+      }
+      onSelect(url);
+    },
+  });
 
   const loadFiles = useCallback(async () => {
     setLoading(true);
@@ -240,6 +333,8 @@ export function MediaPickerDialog({ kind, accept, open, onOpenChange, value, onS
     onOpenChange(nextOpen);
   }
 
+  const activePresetSpec = VIDEO_COMPRESSION_PRESETS[videoPreset];
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-3xl rounded-lg bg-admin-panel ring-admin-line sm:max-w-3xl">
@@ -248,16 +343,63 @@ export function MediaPickerDialog({ kind, accept, open, onOpenChange, value, onS
           <DialogDescription>从媒体库选择，或上传新文件。</DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-3">
-          {upload.input}
-          <Button type="button" size="sm" variant="outline" disabled={upload.uploading} onClick={upload.openFilePicker}>
-            {upload.uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
-            {upload.uploading ? `上传中 ${upload.progress}%` : "上传新文件"}
-          </Button>
-          {upload.uploading ? (
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-admin-raised" role="progressbar" aria-label="上传进度" aria-valuenow={upload.progress} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full bg-admin-accent transition-[width]" style={{ width: `${upload.progress}%` }} />
-            </div>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {upload.input}
+            <Button type="button" size="sm" variant="outline" disabled={upload.uploading} onClick={upload.openFilePicker}>
+              {upload.uploading ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+              {upload.uploading ? formatUploadProgressLabel(upload.phase, upload.progress) : "上传新文件"}
+            </Button>
+
+            {kind === "video" && !upload.uploading ? (
+              <div
+                role="radiogroup"
+                aria-label="视频上传压缩模式"
+                className="inline-flex items-center rounded-md border border-admin-line bg-admin-canvas p-0.5 text-xs"
+              >
+                {VIDEO_PRESET_ORDER.map((preset) => {
+                  const spec = VIDEO_COMPRESSION_PRESETS[preset];
+                  const active = videoPreset === preset;
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setVideoPreset(preset)}
+                      className={cn(
+                        "rounded-[5px] px-2.5 py-1 transition-colors",
+                        active
+                          ? "bg-admin-selected font-medium text-admin-fg"
+                          : "text-admin-fg-3 hover:text-admin-fg",
+                      )}
+                    >
+                      {spec.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {upload.uploading ? (
+              <div
+                className="h-1.5 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-admin-raised"
+                role="progressbar"
+                aria-label={upload.phase === "compressing" ? "视频压缩进度" : "上传进度"}
+                aria-valuenow={upload.progress}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className="h-full bg-admin-accent transition-[width]" style={{ width: `${upload.progress}%` }} />
+              </div>
+            ) : null}
+          </div>
+
+          {kind === "video" ? (
+            <p className="flex items-center gap-1.5 text-[11px] text-admin-fg-3">
+              <Sparkles aria-hidden="true" className="size-3 shrink-0 text-admin-accent" />
+              <span>{activePresetSpec.description}（浏览器本地硬件加速，压缩后更大时自动保留原文件）</span>
+            </p>
           ) : null}
         </div>
         {upload.error ? <p role="alert" className="text-xs text-admin-danger">{upload.error}</p> : null}

@@ -11,6 +11,7 @@ import {
   Loader2,
   RefreshCw,
   SearchX,
+  Sparkles,
   Upload,
   UploadCloud,
   Video,
@@ -35,7 +36,12 @@ import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminStatus } from "@/components/admin/admin-status";
 import { AdminToolbar } from "@/components/admin/admin-toolbar";
 import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
-import { uploadMediaFile, useMediaUpload } from "@/components/admin/media-picker";
+import {
+  formatUploadProgressLabel,
+  uploadMediaFile,
+  useMediaUpload,
+  type UploadMediaPhase,
+} from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { useToast } from "@/components/toast";
@@ -47,6 +53,7 @@ import {
   type MediaLibraryFilter,
   type MediaLibrarySort,
 } from "@/lib/admin-media";
+import { buildCompressionSummary } from "@/lib/compress-video";
 import { cn } from "@/lib/utils";
 import { createMediaInventoryRequestController, type InventoryRequest } from "./media-library-inventory";
 
@@ -96,7 +103,7 @@ export function MediaLibrary() {
   const [sort, setSort] = useState<MediaLibrarySort>("newest");
   const [query, setQuery] = useState("");
   const [dragActive, setDragActive] = useState(false);
-  const [dropUpload, setDropUpload] = useState<{ name: string; progress: number } | null>(null);
+  const [dropUpload, setDropUpload] = useState<{ name: string; phase: UploadMediaPhase; progress: number } | null>(null);
   const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setRefreshing));
 
   // Sync from workbench pre-warmed store whenever it updates
@@ -208,8 +215,8 @@ export function MediaLibrary() {
     }
   }
 
-  function onMediaSelected() {
-    toastSuccess("上传完成");
+  function onMediaSelected(_url?: string, meta?: { compressionSummary: string | null }) {
+    toastSuccess(meta?.compressionSummary ? `上传完成 · ${meta.compressionSummary}` : "上传完成");
     void loadInventory();
   }
 
@@ -225,12 +232,28 @@ export function MediaLibrary() {
       return;
     }
 
-    setDropUpload({ name: file.name, progress: 0 });
+    const initialPhase: UploadMediaPhase = kind === "video" ? "compressing" : "uploading";
+    setDropUpload({ name: file.name, phase: initialPhase, progress: 0 });
+    let compressionSummary: string | null = null;
     try {
-      await uploadMediaFile(file, kind, undefined, (progress) =>
-        setDropUpload({ name: file.name, progress }),
+      await uploadMediaFile(
+        file,
+        kind,
+        undefined,
+        (progress) => setDropUpload((prev) => (prev ? { ...prev, progress } : null)),
+        {
+          videoPreset: kind === "video" ? "standard" : undefined,
+          onPhaseChange: (phase) => setDropUpload((prev) => (prev ? { ...prev, phase } : null)),
+          onCompressionComplete: (result) => {
+            compressionSummary = buildCompressionSummary(result);
+          },
+        },
       );
-      toastSuccess(`已上传 ${file.name}`);
+      toastSuccess(
+        compressionSummary
+          ? `已上传 ${file.name} · ${compressionSummary}`
+          : `已上传 ${file.name}`,
+      );
       void loadInventory();
     } catch (error) {
       toastError(error instanceof Error ? error.message : "上传失败，请重试");
@@ -240,9 +263,38 @@ export function MediaLibrary() {
   }
 
   const imageUpload = useMediaUpload({ kind: "image", label: "上传图片", onUploaded: onMediaSelected });
-  const videoUpload = useMediaUpload({ kind: "video", label: "上传视频", onUploaded: onMediaSelected });
-  const activeUpload = imageUpload.uploading ? imageUpload : videoUpload.uploading ? videoUpload : null;
-  const uploadError = imageUpload.error ?? videoUpload.error;
+  const videoStandardUpload = useMediaUpload({
+    kind: "video",
+    label: "上传视频（Web 压缩）",
+    videoPreset: "standard",
+    onUploaded: onMediaSelected,
+  });
+  const videoHeroUpload = useMediaUpload({
+    kind: "video",
+    label: "上传首页背景视频（静音压缩）",
+    videoPreset: "hero",
+    onUploaded: onMediaSelected,
+  });
+  const videoOriginalUpload = useMediaUpload({
+    kind: "video",
+    label: "上传原画视频（不压缩）",
+    videoPreset: "original",
+    onUploaded: onMediaSelected,
+  });
+  const activeUpload = imageUpload.uploading
+    ? imageUpload
+    : videoStandardUpload.uploading
+      ? videoStandardUpload
+      : videoHeroUpload.uploading
+        ? videoHeroUpload
+        : videoOriginalUpload.uploading
+          ? videoOriginalUpload
+          : null;
+  const uploadError =
+    imageUpload.error ??
+    videoStandardUpload.error ??
+    videoHeroUpload.error ??
+    videoOriginalUpload.error;
   const counts = {
     all: state.files.length,
     image: filterMediaFiles(state.files, "image", "").length,
@@ -265,7 +317,9 @@ export function MediaLibrary() {
       onDrop={(event) => void handleDropFiles(event)}
     >
       {imageUpload.input}
-      {videoUpload.input}
+      {videoStandardUpload.input}
+      {videoHeroUpload.input}
+      {videoOriginalUpload.input}
 
       {/* Drag & Drop Upload Overlay */}
       <AnimatePresence>
@@ -296,15 +350,17 @@ export function MediaLibrary() {
             <MenuTrigger className={adminPrimaryActionClass} disabled={Boolean(state.deletingUrl) || Boolean(activeUpload) || Boolean(dropUpload)}>
               {activeUpload || dropUpload ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Upload aria-hidden="true" />}
               {activeUpload
-                ? `上传中 ${activeUpload.progress}%`
+                ? formatUploadProgressLabel(activeUpload.phase, activeUpload.progress)
                 : dropUpload
-                  ? `上传中 ${dropUpload.progress}%`
+                  ? formatUploadProgressLabel(dropUpload.phase, dropUpload.progress)
                   : "上传"}
               {activeUpload || dropUpload ? null : <ChevronDown aria-hidden="true" />}
             </MenuTrigger>
             <MenuContent>
               <MenuItem onClick={imageUpload.openFilePicker}><ImageIcon aria-hidden="true" className="size-3.5 text-admin-fg-3" />上传图片</MenuItem>
-              <MenuItem onClick={videoUpload.openFilePicker}><Video aria-hidden="true" className="size-3.5 text-admin-fg-3" />上传视频</MenuItem>
+              <MenuItem onClick={videoStandardUpload.openFilePicker}><Sparkles aria-hidden="true" className="size-3.5 text-admin-accent" />上传视频（Web 压缩）</MenuItem>
+              <MenuItem onClick={videoHeroUpload.openFilePicker}><Sparkles aria-hidden="true" className="size-3.5 text-admin-accent" />上传首页背景（静音压缩）</MenuItem>
+              <MenuItem onClick={videoOriginalUpload.openFilePicker}><Video aria-hidden="true" className="size-3.5 text-admin-fg-3" />上传原画视频（不压缩）</MenuItem>
             </MenuContent>
           </Menu>
         )}
@@ -324,14 +380,19 @@ export function MediaLibrary() {
             className="admin-surface flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs"
           >
             <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-admin-accent" />
-            <span className="min-w-0 truncate text-admin-fg">{dropUpload.name}</span>
+            <span className="min-w-0 truncate text-admin-fg">
+              {dropUpload.phase === "compressing" ? "正在浏览器压缩：" : "正在上传："}
+              {dropUpload.name}
+            </span>
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-admin-raised">
               <div
                 className="h-full bg-admin-accent transition-[width] duration-150"
                 style={{ width: `${dropUpload.progress}%` }}
               />
             </div>
-            <span className="shrink-0 font-admin-mono text-admin-fg-2 tabular-nums">{dropUpload.progress}%</span>
+            <span className="shrink-0 font-admin-mono text-admin-fg-2 tabular-nums">
+              {formatUploadProgressLabel(dropUpload.phase, dropUpload.progress)}
+            </span>
           </motion.div>
         ) : null}
       </AnimatePresence>
