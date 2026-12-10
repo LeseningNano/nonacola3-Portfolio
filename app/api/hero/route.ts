@@ -7,9 +7,6 @@ import { getHero } from "@/lib/data";
 import { createHeroPosterUpdate, resolveHeroMedia } from "@/lib/hero";
 import { heroMutateSchema } from "@/lib/schemas";
 
-export const dynamic = "force-static";
-export const revalidate = 86400;
-
 export async function GET() {
   const hero = resolveHeroMedia(await getHero());
   const response = ok(hero);

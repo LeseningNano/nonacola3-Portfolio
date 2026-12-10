@@ -112,3 +112,14 @@ test("revert is ignored while saving", () => {
   );
   assert.equal(reduceSaveableSettingState(saving, { type: "revert-field", field: "videoUrl" }), saving);
 });
+
+test("hero API route must not force-static so PUT requireAdmin can read session cookies", () => {
+  const heroRoute = readFileSync(new URL("../app/api/hero/route.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(
+    heroRoute,
+    /export\s+const\s+dynamic\s*=\s*["']force-static["']/,
+    "dynamic = 'force-static' zeroes out cookies() and headers() in PUT handlers and makes requireAdmin() return 401 Unauthorized",
+  );
+  assert.match(heroRoute, /requireAdmin\(\)/);
+  assert.match(heroRoute, /s-maxage=86400/);
+});
