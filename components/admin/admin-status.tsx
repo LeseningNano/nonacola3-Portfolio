@@ -1,5 +1,9 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Loader2 } from "lucide-react";
+import { ADMIN_MORPH_TRANSITION } from "@/components/admin/admin-motion";
 import { cn } from "@/lib/utils";
 
 export type AdminStatusTone = "featured" | "ordinary" | "published" | "draft" | "dirty" | "saving" | "saved" | "error";
@@ -26,12 +30,24 @@ const dot: Record<Exclude<AdminStatusTone, "saving">, string> = {
 };
 
 export function AdminStatus({ tone, children, className }: { tone: AdminStatusTone; children?: ReactNode; className?: string }) {
+  const morphKey = `${tone}:${typeof children === "string" || typeof children === "number" ? children : ""}`;
+
   return (
-    <span data-admin-status={tone} className={cn("inline-flex w-max items-center gap-1.5 text-xs leading-4", text[tone], className)}>
-      {tone === "saving"
-        ? <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />
-        : <span aria-hidden="true" className={cn("size-[7px] shrink-0 rounded-full", dot[tone])} />}
-      {children}
-    </span>
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span
+        key={morphKey}
+        data-admin-status={tone}
+        initial={{ opacity: 0, y: 4, filter: "blur(2px)" }}
+        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+        exit={{ opacity: 0, y: -4, filter: "blur(2px)" }}
+        transition={ADMIN_MORPH_TRANSITION}
+        className={cn("inline-flex w-max items-center gap-1.5 text-xs leading-4", text[tone], className)}
+      >
+        {tone === "saving"
+          ? <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />
+          : <span aria-hidden="true" className={cn("size-[7px] shrink-0 rounded-full", dot[tone])} />}
+        {children}
+      </motion.span>
+    </AnimatePresence>
   );
 }

@@ -3,7 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- Thumbnail URLs come from the existing arbitrary-host video record field. */
 
 import { useCallback, useMemo, useReducer, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Film, GripVertical, Save } from "lucide-react";
+import { ADMIN_SPRING, ADMIN_SPRING_LAYOUT } from "@/components/admin/admin-motion";
 import { useAdminNavigationGuard } from "@/components/admin/admin-shell";
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 import { AdminStatus } from "@/components/admin/admin-status";
@@ -98,8 +100,10 @@ export function WorkOrderEditor({ initialWorks }: { initialWorks: Video[] }) {
           const insertionVisible = insertionIndex === index && draggingIndex !== index;
 
           return (
-            <li
+            <motion.li
               key={item.id}
+              layout
+              transition={ADMIN_SPRING_LAYOUT}
               onDragEnter={() => setInsertionIndex(index)}
               onDragOver={(event) => {
                 event.preventDefault();
@@ -113,7 +117,9 @@ export function WorkOrderEditor({ initialWorks }: { initialWorks: Video[] }) {
               className="relative"
             >
               {insertionVisible ? (
-                <div
+                <motion.div
+                  layoutId="work-order-insertion-line"
+                  transition={ADMIN_SPRING}
                   data-insertion-target="true"
                   className={`absolute right-0 left-0 h-0.5 rounded-full bg-admin-accent ${
                     draggingIndex !== null && draggingIndex < index ? "-bottom-[3px]" : "-top-[3px]"
@@ -121,7 +127,7 @@ export function WorkOrderEditor({ initialWorks }: { initialWorks: Video[] }) {
                   aria-hidden="true"
                 />
               ) : null}
-              <div className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-sm p-2 transition-colors hover:bg-admin-raised sm:grid-cols-[auto_auto_5rem_minmax(0,1fr)_auto_auto] ${draggingIndex === index ? "opacity-50" : ""}`}>
+              <div className={`grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 rounded-sm p-2 transition-[background-color,opacity,transform] duration-150 hover:bg-admin-raised sm:grid-cols-[auto_auto_5rem_minmax(0,1fr)_auto_auto] ${draggingIndex === index ? "scale-[0.99] opacity-50" : ""}`}>
                 <button
                   type="button"
                   draggable={!saving}
@@ -190,26 +196,35 @@ export function WorkOrderEditor({ initialWorks }: { initialWorks: Video[] }) {
                   </Button>
                 </div>
               </div>
-            </li>
+            </motion.li>
           );
         })}
       </ol>
 
-      {isDirty ? (
-        <div className="fixed right-0 bottom-0 left-0 z-40 border-t border-admin-line bg-admin-panel/95 px-4 py-3 backdrop-blur md:left-[var(--admin-sidebar-width)]">
-          <div className="mx-auto flex max-w-[60rem] items-center justify-between gap-4">
-            <AdminStatus tone={state.status === "error" ? "error" : "dirty"}>排序有未保存的更改</AdminStatus>
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" disabled={saving} onClick={() => dispatch({ type: "cancel" })}>
-                取消
-              </Button>
-              <Button type="button" disabled={saving} onClick={() => void save()}>
-                <Save /> {saving ? "保存中…" : state.status === "error" ? "重试保存排序" : "保存排序"}
-              </Button>
+      <AnimatePresence>
+        {isDirty ? (
+          <motion.div
+            key="order-dirty-bar"
+            initial={{ y: 24, opacity: 0, filter: "blur(4px)" }}
+            animate={{ y: 0, opacity: 1, filter: "blur(0px)" }}
+            exit={{ y: 24, opacity: 0, filter: "blur(4px)" }}
+            transition={ADMIN_SPRING}
+            className="fixed right-0 bottom-0 left-0 z-40 border-t border-admin-line bg-admin-panel/95 px-4 py-3 backdrop-blur-md md:left-[var(--admin-sidebar-width)]"
+          >
+            <div className="mx-auto flex max-w-[60rem] items-center justify-between gap-4">
+              <AdminStatus tone={state.status === "error" ? "error" : "dirty"}>排序有未保存的更改</AdminStatus>
+              <div className="flex gap-2">
+                <Button type="button" variant="ghost" disabled={saving} onClick={() => dispatch({ type: "cancel" })}>
+                  取消
+                </Button>
+                <Button type="button" disabled={saving} onClick={() => void save()}>
+                  <Save /> {saving ? "保存中…" : state.status === "error" ? "重试保存排序" : "保存排序"}
+                </Button>
+              </div>
             </div>
-          </div>
-        </div>
-      ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

@@ -1,9 +1,9 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- Media URLs are administrator-managed and may use arbitrary public hosts. */
-
 import { useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { CirclePlay, File, ImageOff, Link2, Play, VideoOff } from "lucide-react";
+import { ADMIN_MORPH_TRANSITION, ADMIN_SPRING } from "@/components/admin/admin-motion";
 import { MediaPickerDialog } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,18 +101,29 @@ export function MediaField({
             ) : null}
             {actions}
           </div>
-          {editing ? (
-            <Input
-              id={urlId}
-              aria-labelledby={labelId}
-              type="url"
-              value={value}
-              disabled={disabled}
-              placeholder={allowEmbed ? "粘贴 Bilibili / YouTube 链接或文件地址" : "https://…"}
-              onChange={(event) => onChange(event.target.value)}
-              className="h-8 font-admin-mono text-xs md:text-xs"
-            />
-          ) : null}
+          <AnimatePresence initial={false}>
+            {editing ? (
+              <motion.div
+                key="url-editor"
+                initial={{ opacity: 0, height: 0, filter: "blur(3px)" }}
+                animate={{ opacity: 1, height: "auto", filter: "blur(0px)" }}
+                exit={{ opacity: 0, height: 0, filter: "blur(3px)" }}
+                transition={ADMIN_SPRING}
+                className="overflow-hidden pt-0.5"
+              >
+                <Input
+                  id={urlId}
+                  aria-labelledby={labelId}
+                  type="url"
+                  value={value}
+                  disabled={disabled}
+                  placeholder={allowEmbed ? "粘贴 Bilibili / YouTube 链接或文件地址" : "https://…"}
+                  onChange={(event) => onChange(event.target.value)}
+                  className="h-8 font-admin-mono text-xs md:text-xs"
+                />
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       </div>
       <MediaPickerDialog
@@ -148,7 +159,22 @@ function MediaPreview({ source, url, kind, poster, large }: { source: MediaSourc
   const isImageFile = source.kind === "library-image" || ((source.kind === "local" || source.kind === "external") && kind === "image");
 
   if (isImageFile) {
-    return <div className={frame}><img src={url} alt="" className="size-full object-cover" /></div>;
+    return (
+      <div className={frame}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.img
+            key={url}
+            src={url}
+            alt=""
+            initial={{ opacity: 0, scale: 1.03, filter: "blur(3px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0 }}
+            transition={ADMIN_MORPH_TRANSITION}
+            className="size-full object-cover"
+          />
+        </AnimatePresence>
+      </div>
+    );
   }
 
   if (isVideoFile) {

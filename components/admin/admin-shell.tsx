@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import type { FormEvent, MouseEvent, ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Clapperboard, ExternalLink, Images, LogOut, Menu, Newspaper, PanelsTopLeft, X } from "lucide-react";
+import { motion } from "motion/react";
 import { logoutAdmin } from "@/app/(admin)/dashboard/actions";
+import { ADMIN_SPRING, AdminMotionProvider } from "@/components/admin/admin-motion";
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { installUnsavedAdminHistoryGuard, type UnsavedAdminHistoryGuard } from "@/lib/admin-history-guard";
 import { ADMIN_NAV_GROUPS, getActiveAdminItem, guardAdminAction } from "@/lib/admin-navigation";
@@ -99,9 +101,9 @@ function useGuardedNavigation(onNavigate?: () => void) {
 }
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent";
-const iconButtonClass = `grid size-8 shrink-0 place-items-center rounded-sm text-admin-fg-3 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`;
+const iconButtonClass = `grid size-8 shrink-0 place-items-center rounded-sm text-admin-fg-3 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.95] ${focusRing}`;
 
-function AdminNavigation({ onNavigate }: { onNavigate?: () => void }) {
+function AdminNavigation({ onNavigate, scope }: { onNavigate?: () => void; scope: "desktop" | "mobile" }) {
   const pathname = usePathname();
   const activeItem = getActiveAdminItem(pathname);
   const handleNavigation = useGuardedNavigation(onNavigate);
@@ -120,14 +122,22 @@ function AdminNavigation({ onNavigate }: { onNavigate?: () => void }) {
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 onClick={handleNavigation}
-                className={`flex h-[34px] items-center gap-2.5 rounded-sm px-2.5 text-[13px] transition-colors ${focusRing} ${
+                className={`relative flex h-[34px] items-center gap-2.5 rounded-sm px-2.5 text-[13px] transition-[color,transform] duration-150 active:scale-[0.985] ${focusRing} ${
                   isActive
-                    ? "bg-admin-selected text-white shadow-[inset_2px_0_0_var(--admin-accent)]"
-                    : "text-admin-fg-2 hover:bg-admin-raised hover:text-admin-fg"
+                    ? "text-white"
+                    : "text-admin-fg-2 hover:bg-admin-raised/80 hover:text-admin-fg"
                 }`}
               >
-                <Icon aria-hidden="true" className={`size-4 ${isActive ? "text-admin-fg" : "text-admin-fg-3"}`} />
-                <span>{item.label}</span>
+                {isActive ? (
+                  <motion.span
+                    layoutId={`admin-nav-active-${scope}`}
+                    transition={ADMIN_SPRING}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-sm bg-admin-selected shadow-[inset_2px_0_0_var(--admin-accent)]"
+                  />
+                ) : null}
+                <Icon aria-hidden="true" className={`relative z-10 size-4 transition-colors duration-150 ${isActive ? "text-admin-fg" : "text-admin-fg-3"}`} />
+                <span className="relative z-10">{item.label}</span>
               </Link>
             );
           })}
@@ -176,11 +186,11 @@ export function AdminShell({ children, userName }: AdminShellProps) {
     if (!open) requestAnimationFrame(() => triggerRef.current?.focus());
   }
 
-  return <AdminNavigationGuardProvider>
+  return <AdminMotionProvider><AdminNavigationGuardProvider>
     <div data-admin-theme className="min-h-screen bg-admin-canvas text-admin-fg [--admin-sidebar-width:12.5rem]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-admin-line bg-admin-panel px-2.5 py-4 md:flex">
         <AdminBrand className="mb-7 px-2.5" />
-        <AdminNavigation />
+        <AdminNavigation scope="desktop" />
         <div className="mt-auto"><AdminAccount userName={userName} /></div>
       </aside>
 
@@ -201,7 +211,7 @@ export function AdminShell({ children, userName }: AdminShellProps) {
                 <X aria-hidden="true" className="size-5" />
               </DialogClose>
             </div>
-            <AdminNavigation onNavigate={() => setMobileNavigationOpen(false)} />
+            <AdminNavigation scope="mobile" onNavigate={() => setMobileNavigationOpen(false)} />
             <div className="absolute right-2.5 bottom-4 left-2.5"><AdminAccount userName={userName} /></div>
           </DialogContent>
         </Dialog>
@@ -211,7 +221,7 @@ export function AdminShell({ children, userName }: AdminShellProps) {
         {children}
       </main>
     </div>
-  </AdminNavigationGuardProvider>;
+  </AdminNavigationGuardProvider></AdminMotionProvider>;
 }
 
 function AdminBrand({ className = "" }: { className?: string }) {

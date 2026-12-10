@@ -22,7 +22,10 @@ function MenuContent({ className, ...props }: MenuPrimitive.Popup.Props) {
       <MenuPrimitive.Positioner sideOffset={6} align="end" className="z-50">
         <MenuPrimitive.Popup
           data-slot="menu-content"
-          className={cn("min-w-40 rounded-lg bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-border outline-none", className)}
+          className={cn(
+            "min-w-40 origin-[var(--transform-origin)] rounded-lg bg-popover/95 p-1 text-popover-foreground shadow-xl ring-1 ring-border backdrop-blur-md outline-none transition-[opacity,transform,filter] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[starting-style]:blur-[4px] data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:blur-[3px] motion-reduce:transition-none",
+            className,
+          )}
           {...props}
         />
       </MenuPrimitive.Positioner>
@@ -30,7 +33,7 @@ function MenuContent({ className, ...props }: MenuPrimitive.Popup.Props) {
   );
 }
 
-const menuItemClassName = "flex w-full cursor-default items-center gap-2 rounded-sm px-2.5 py-2 text-left text-[13px] text-admin-fg outline-none data-[highlighted]:bg-admin-selected data-[highlighted]:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
+const menuItemClassName = "flex w-full cursor-default items-center gap-2 rounded-sm px-2.5 py-2 text-left text-[13px] text-admin-fg outline-none transition-[background-color,color,transform] duration-100 active:scale-[0.985] data-[highlighted]:bg-admin-selected data-[highlighted]:text-white data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
 
 function MenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
   return <MenuPrimitive.Item data-slot="menu-item" className={cn(menuItemClassName, className)} {...props} />;

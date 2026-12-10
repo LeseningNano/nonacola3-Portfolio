@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import { ArrowUpDown, Check, ChevronDown, ImageIcon, Images, Loader2, RefreshCw, SearchX, Trash2, Upload, Video } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowUpDown, Check, ChevronDown, ImageIcon, Images, Loader2, RefreshCw, SearchX, Upload, Video } from "lucide-react";
 import { adminIconActionClass, adminPrimaryActionClass, adminSecondaryActionClass } from "@/components/admin/admin-action-styles";
+import { AdminConfirmDeleteButton, ADMIN_MORPH_TRANSITION, ADMIN_SPRING_LAYOUT } from "@/components/admin/admin-motion";
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 import { AdminFilterGroup } from "@/components/admin/admin-filter-group";
 import { AdminSearch } from "@/components/admin/admin-search";
@@ -97,8 +99,6 @@ export function MediaLibrary() {
 
   async function deleteFile(file: MediaFile) {
     if (file.references.length > 0 || state.deletingUrl) return;
-    const confirmed = window.confirm(`确定删除“${file.pathname}”（${file.sizeMB} MB）吗？此操作无法撤销。系统仅检查指定数据库字段中的精确托管 Blob URL；复制、改写或其他字段中的资源无法自动识别。`);
-    if (!confirmed) return;
 
     invalidateInventoryRequests();
     dispatch({ type: "delete-start", url: file.url });
@@ -253,9 +253,11 @@ export function MediaLibrary() {
         />
       ) : null}
       {!loading && !loadError && visibleFiles.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3">
-          {visibleFiles.map((file) => <MediaCard key={file.url} file={file} deleting={state.deletingUrl === file.url} onDelete={deleteFile} />)}
-        </div>
+        <motion.div layout className="grid grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] gap-3">
+          <AnimatePresence mode="popLayout" initial={false}>
+            {visibleFiles.map((file) => <MediaCard key={file.url} file={file} deleting={state.deletingUrl === file.url} onDelete={deleteFile} />)}
+          </AnimatePresence>
+        </motion.div>
       ) : null}
     </div>
   );
@@ -271,16 +273,23 @@ function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: bo
   ));
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-lg bg-admin-panel">
-      <div className="relative aspect-video bg-admin-raised">
+    <motion.article
+      layout
+      initial={{ opacity: 0, scale: 0.96, filter: "blur(4px)" }}
+      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+      exit={{ opacity: 0, scale: 0.92, filter: "blur(4px)" }}
+      transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
+      className="group min-w-0 overflow-hidden rounded-lg bg-admin-panel ring-1 ring-white/[0.04] transition-shadow duration-200 hover:ring-white/12"
+    >
+      <div className="relative aspect-video overflow-hidden bg-admin-raised">
         {isImage
           ? (
           // Blob media is user-managed and may use arbitrary public hosts.
           // eslint-disable-next-line @next/next/no-img-element
-            <img src={file.url} alt="" className="h-full w-full object-cover" />
+            <img src={file.url} alt="" className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
           )
-          : <video src={file.url} className="h-full w-full object-cover" muted preload="metadata" />}
-        <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-[3px] bg-black/70 px-1.5 text-xs text-white">
+          : <video src={file.url} className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100" muted preload="metadata" />}
+        <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-[3px] bg-black/70 px-1.5 text-xs text-white backdrop-blur-xs">
           {isImage ? <ImageIcon aria-hidden="true" className="size-3" /> : <Video aria-hidden="true" className="size-3" />}
           {isImage ? "图片" : "视频"}
         </span>
@@ -288,7 +297,7 @@ function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: bo
       <div className="min-w-0 space-y-1.5 p-2.5">
         <div className="flex min-w-0 items-baseline justify-between gap-2">
           <p className="min-w-0 truncate font-admin-mono text-xs text-admin-fg" title={file.pathname}>{file.pathname}</p>
-          <p className="shrink-0 font-admin-mono text-xs text-admin-fg-3">{file.sizeMB} MB</p>
+          <p className="shrink-0 font-admin-mono text-xs text-admin-fg-3 tabular-nums">{file.sizeMB} MB</p>
         </div>
         {referenced ? (
           <p className="truncate text-xs text-admin-fg-2" title={referenceLabels.join("\n")}>
@@ -297,22 +306,16 @@ function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: bo
         ) : (
           <div className="flex items-center justify-between gap-2">
             <AdminStatus tone="draft">未使用</AdminStatus>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={deleting}
-              onClick={() => void onDelete(file)}
-              aria-label={`删除 ${file.pathname}`}
-              className="h-7 text-admin-danger hover:bg-admin-danger/10 hover:text-admin-danger"
-            >
-              {deleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Trash2 aria-hidden="true" />}
-              {deleting ? "删除中" : "删除"}
-            </Button>
+            <AdminConfirmDeleteButton
+              pending={deleting}
+              ariaLabel={`删除 ${file.pathname}`}
+              title="永久删除此文件（仅检查数据库内精确托管 URL）"
+              onConfirm={() => void onDelete(file)}
+            />
           </div>
         )}
       </div>
-    </article>
+    </motion.article>
   );
 }
 
