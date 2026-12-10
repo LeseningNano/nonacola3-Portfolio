@@ -6,7 +6,12 @@ import {
   isSaveableSettingDirty,
   reduceSaveableSettingState,
 } from "../lib/admin-settings";
-import { createHeroPosterUpdate, resolveHeroMedia } from "../lib/hero";
+import {
+  computePosterFrameSize,
+  createHeroPosterUpdate,
+  formatStageTimecode,
+  resolveHeroMedia,
+} from "../lib/hero";
 import { heroMutateSchema } from "../lib/schemas";
 
 test("Hero media falls back to the bundled poster", () => {
@@ -122,4 +127,31 @@ test("hero API route must not force-static so PUT requireAdmin can read session 
   );
   assert.match(heroRoute, /requireAdmin\(\)/);
   assert.match(heroRoute, /s-maxage=86400/);
+});
+
+test("computePosterFrameSize caps high-res video frames to maxDimension while preserving aspect ratio", () => {
+  assert.deepEqual(computePosterFrameSize(3840, 2160, 1600), { width: 1600, height: 900 });
+  assert.deepEqual(computePosterFrameSize(1920, 1080, 1600), { width: 1600, height: 900 });
+  assert.deepEqual(computePosterFrameSize(1280, 720, 1600), { width: 1280, height: 720 });
+  assert.equal(computePosterFrameSize(0, 1080), null);
+  assert.equal(computePosterFrameSize(Number.NaN, 1080), null);
+});
+
+test("formatStageTimecode formats video positions as MM:SS.d", () => {
+  assert.equal(formatStageTimecode(0), "00:00.0");
+  assert.equal(formatStageTimecode(4.26), "00:04.2");
+  assert.equal(formatStageTimecode(125.9), "02:05.9");
+  assert.equal(formatStageTimecode(-5), "00:00.0");
+  assert.equal(formatStageTimecode(Number.NaN), "00:00.0");
+});
+
+test("HomeWorkspace enlarges the 16:9 stage monitor and wires frame capture to R2 upload", () => {
+  const home = readFileSync(new URL("../components/admin/home-workspace.tsx", import.meta.url), "utf8");
+  assert.match(home, /calc\(62vh\*16\/9\)/);
+  assert.match(home, /crossOrigin=/);
+  assert.match(home, /canvasToPosterBlob/);
+  assert.match(home, /uploadMediaFile/);
+  assert.match(home, /截取当前帧为底图/);
+  assert.match(home, /从当前视频截帧/);
+  assert.match(home, /隐藏 HUD 叠层/);
 });
