@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Blob media is user-managed and may use arbitrary public hosts. */
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { Loader2, Sparkles, Upload } from "lucide-react";
+import { Loader2, Sparkles, Upload, X } from "lucide-react";
 import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import type { MediaFile } from "@/lib/admin-media";
 import {
   buildCompressionSummary,
   compressVideoFile,
+  describeCompressionStatus,
+  formatFileSizeMB,
   VIDEO_COMPRESSION_PRESETS,
   type VideoCompressionPreset,
   type VideoCompressionResult,
@@ -31,8 +33,10 @@ export type UploadMediaPhase = "compressing" | "uploading";
 
 export type UploadMediaOptions = {
   videoPreset?: VideoCompressionPreset;
+  signal?: AbortSignal;
   onPhaseChange?: (phase: UploadMediaPhase) => void;
   onCompressionComplete?: (result: VideoCompressionResult) => void;
+  onTransferProgress?: (loadedBytes: number, totalBytes: number) => void;
 };
 
 const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|gif)$/i;
@@ -88,27 +92,48 @@ function putFileWithProgress(
   file: File,
   headers: Record<string, string>,
   onProgress: (percentage: number) => void,
+  onTransferProgress?: (loadedBytes: number, totalBytes: number) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("上传已取消"));
+      return;
+    }
+
     const xhr = new XMLHttpRequest();
+    const onAbort = () => xhr.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const cleanup = () => signal?.removeEventListener("abort", onAbort);
+
     xhr.open("PUT", uploadUrl);
     for (const [header, value] of Object.entries(headers)) {
       xhr.setRequestHeader(header, value);
     }
     xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable && event.total > 0) {
-        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      const total = event.lengthComputable && event.total > 0 ? event.total : file.size;
+      onTransferProgress?.(Math.min(event.loaded, total), total);
+      if (total > 0) {
+        onProgress(Math.min(99, Math.round((event.loaded / total) * 100)));
       }
     };
     xhr.onload = () => {
+      cleanup();
       if (xhr.status >= 200 && xhr.status < 300) {
+        onTransferProgress?.(file.size, file.size);
         resolve();
       } else {
         reject(new Error(`上传失败（HTTP ${xhr.status}）`));
       }
     };
-    xhr.onerror = () => reject(new Error("上传中断，请检查网络或 R2 CORS 配置"));
-    xhr.onabort = () => reject(new Error("上传已取消"));
+    xhr.onerror = () => {
+      cleanup();
+      reject(new Error("上传中断，请检查网络或 R2 CORS 配置"));
+    };
+    xhr.onabort = () => {
+      cleanup();
+      reject(new Error("上传已取消"));
+    };
     xhr.send(file);
   });
 }
@@ -136,6 +161,7 @@ export async function uploadMediaFile(
     const compression = await compressVideoFile(file, {
       preset: videoPreset,
       onProgress,
+      signal: options?.signal,
     });
     uploadFile = compression.file;
     options?.onCompressionComplete?.(compression);
@@ -143,7 +169,12 @@ export async function uploadMediaFile(
     uploadFile = await prepareMediaUploadFile(file, kind);
   }
 
+  if (options?.signal?.aborted) {
+    throw new Error("上传已取消");
+  }
+
   options?.onPhaseChange?.("uploading");
+  options?.onTransferProgress?.(0, uploadFile.size);
   onProgress(0);
 
   const safeName = uploadFile.name.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/_+/g, "_");
@@ -154,6 +185,7 @@ export async function uploadMediaFile(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ pathname, contentType, size: uploadFile.size }),
+    signal: options?.signal,
   });
   if (!tokenRes.ok) {
     const payload = (await tokenRes.json().catch(() => ({}))) as { error?: string };
@@ -171,6 +203,8 @@ export async function uploadMediaFile(
     uploadFile,
     signed.headers ?? { "Content-Type": contentType },
     onProgress,
+    options?.onTransferProgress,
+    options?.signal,
   );
   onProgress(100);
   return signed.url;
@@ -187,34 +221,59 @@ export type MediaUploadOptions = {
 export function useMediaUpload({ kind, label, accept, videoPreset, onUploaded }: MediaUploadOptions) {
   const workbench = useOptionalAdminWorkbench();
   const inputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const [uploading, setUploading] = useState(false);
   const [phase, setPhase] = useState<UploadMediaPhase | null>(null);
   const [progress, setProgress] = useState(0);
+  const [statusDetail, setStatusDetail] = useState<string | null>(null);
+  const [transfer, setTransfer] = useState<{ loaded: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const cancelUpload = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
 
   async function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
     setUploading(true);
     setPhase(kind === "video" && (videoPreset ?? "standard") !== "original" ? "compressing" : "uploading");
     setProgress(0);
+    setTransfer(null);
+    setStatusDetail(kind === "video" ? `原文件 ${formatFileSizeMB(file.size)}` : null);
     setError(null);
     let compressionSummary: string | null = null;
     try {
       const url = await uploadMediaFile(file, kind, accept, setProgress, {
         videoPreset,
+        signal: controller.signal,
         onPhaseChange: setPhase,
         onCompressionComplete: (result) => {
           compressionSummary = buildCompressionSummary(result);
+          setStatusDetail(describeCompressionStatus(result));
+        },
+        onTransferProgress: (loaded, total) => {
+          setTransfer({ loaded, total });
         },
       });
       void workbench?.refreshMediaInventory({ silent: true });
       onUploaded(url, { compressionSummary });
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "上传失败，请重试");
+      if (controller.signal.aborted) {
+        setError(null);
+      } else {
+        setError(uploadError instanceof Error ? uploadError.message : "上传失败，请重试");
+      }
     } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+      }
       setUploading(false);
       setPhase(null);
+      setTransfer(null);
+      setStatusDetail(null);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
@@ -233,7 +292,7 @@ export function useMediaUpload({ kind, label, accept, videoPreset, onUploaded }:
 
   const openFilePicker = useCallback(() => inputRef.current?.click(), []);
 
-  return { input, openFilePicker, uploading, phase, progress, error };
+  return { input, openFilePicker, cancelUpload, uploading, phase, progress, statusDetail, transfer, error };
 }
 
 export function formatUploadProgressLabel(phase: UploadMediaPhase | null, progress: number): string {
@@ -334,6 +393,10 @@ export function MediaPickerDialog({
   }
 
   const activePresetSpec = VIDEO_COMPRESSION_PRESETS[videoPreset];
+  const transferText =
+    upload.phase === "uploading" && upload.transfer && upload.transfer.total > 0
+      ? `${formatFileSizeMB(upload.transfer.loaded)} / ${formatFileSizeMB(upload.transfer.total)}`
+      : null;
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -382,20 +445,36 @@ export function MediaPickerDialog({
             ) : null}
 
             {upload.uploading ? (
-              <div
-                className="h-1.5 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-admin-raised"
-                role="progressbar"
-                aria-label={upload.phase === "compressing" ? "视频压缩进度" : "上传进度"}
-                aria-valuenow={upload.progress}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <div className="h-full bg-admin-accent transition-[width]" style={{ width: `${upload.progress}%` }} />
-              </div>
+              <>
+                <div
+                  className="h-1.5 min-w-[8rem] flex-1 overflow-hidden rounded-full bg-admin-raised"
+                  role="progressbar"
+                  aria-label={upload.phase === "compressing" ? "视频压缩进度" : "上传进度"}
+                  aria-valuenow={upload.progress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className="h-full bg-admin-accent transition-[width]" style={{ width: `${upload.progress}%` }} />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={upload.cancelUpload}
+                  className="h-7 px-2 text-xs text-admin-fg-2 hover:text-admin-fg"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                  取消
+                </Button>
+              </>
             ) : null}
           </div>
 
-          {kind === "video" ? (
+          {upload.uploading && (upload.statusDetail || transferText) ? (
+            <p className="font-admin-mono text-[11px] text-admin-fg-2">
+              {[upload.statusDetail, transferText].filter(Boolean).join(" · ")}
+            </p>
+          ) : kind === "video" ? (
             <p className="flex items-center gap-1.5 text-[11px] text-admin-fg-3">
               <Sparkles aria-hidden="true" className="size-3 shrink-0 text-admin-accent" />
               <span>{activePresetSpec.description}（浏览器本地硬件加速，压缩后更大时自动保留原文件）</span>

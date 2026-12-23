@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpDown,
@@ -15,6 +15,7 @@ import {
   Upload,
   UploadCloud,
   Video,
+  X,
 } from "lucide-react";
 import {
   adminIconActionClass,
@@ -53,7 +54,7 @@ import {
   type MediaLibraryFilter,
   type MediaLibrarySort,
 } from "@/lib/admin-media";
-import { buildCompressionSummary } from "@/lib/compress-video";
+import { buildCompressionSummary, describeCompressionStatus, formatFileSizeMB } from "@/lib/compress-video";
 import { cn } from "@/lib/utils";
 import { createMediaInventoryRequestController, type InventoryRequest } from "./media-library-inventory";
 
@@ -103,7 +104,14 @@ export function MediaLibrary() {
   const [sort, setSort] = useState<MediaLibrarySort>("newest");
   const [query, setQuery] = useState("");
   const [dragActive, setDragActive] = useState(false);
-  const [dropUpload, setDropUpload] = useState<{ name: string; phase: UploadMediaPhase; progress: number } | null>(null);
+  const [dropUpload, setDropUpload] = useState<{
+    name: string;
+    phase: UploadMediaPhase;
+    progress: number;
+    detail: string | null;
+    transfer: { loaded: number; total: number } | null;
+  } | null>(null);
+  const dropAbortRef = useRef<AbortController | null>(null);
   const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setRefreshing));
 
   // Sync from workbench pre-warmed store whenever it updates
@@ -233,7 +241,15 @@ export function MediaLibrary() {
     }
 
     const initialPhase: UploadMediaPhase = kind === "video" ? "compressing" : "uploading";
-    setDropUpload({ name: file.name, phase: initialPhase, progress: 0 });
+    const controller = new AbortController();
+    dropAbortRef.current = controller;
+    setDropUpload({
+      name: file.name,
+      phase: initialPhase,
+      progress: 0,
+      detail: kind === "video" ? `原文件 ${formatFileSizeMB(file.size)}` : null,
+      transfer: null,
+    });
     let compressionSummary: string | null = null;
     try {
       await uploadMediaFile(
@@ -243,9 +259,16 @@ export function MediaLibrary() {
         (progress) => setDropUpload((prev) => (prev ? { ...prev, progress } : null)),
         {
           videoPreset: kind === "video" ? "standard" : undefined,
+          signal: controller.signal,
           onPhaseChange: (phase) => setDropUpload((prev) => (prev ? { ...prev, phase } : null)),
           onCompressionComplete: (result) => {
             compressionSummary = buildCompressionSummary(result);
+            setDropUpload((prev) =>
+              prev ? { ...prev, detail: describeCompressionStatus(result) } : null,
+            );
+          },
+          onTransferProgress: (loaded, total) => {
+            setDropUpload((prev) => (prev ? { ...prev, transfer: { loaded, total } } : null));
           },
         },
       );
@@ -256,8 +279,13 @@ export function MediaLibrary() {
       );
       void loadInventory();
     } catch (error) {
-      toastError(error instanceof Error ? error.message : "上传失败，请重试");
+      if (!controller.signal.aborted) {
+        toastError(error instanceof Error ? error.message : "上传失败，请重试");
+      }
     } finally {
+      if (dropAbortRef.current === controller) {
+        dropAbortRef.current = null;
+      }
       setDropUpload(null);
     }
   }
@@ -368,31 +396,60 @@ export function MediaLibrary() {
 
       {uploadError ? <p role="alert" className="text-xs text-admin-danger">{uploadError}</p> : null}
 
-      {/* Floating Drop Upload Progress Pill */}
+      {/* Floating Upload / Compression Progress Pill */}
       <AnimatePresence>
-        {dropUpload ? (
+        {dropUpload || activeUpload ? (
           <motion.div
-            key="drop-progress"
+            key="upload-progress"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={ADMIN_SPRING}
-            className="admin-surface flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs"
+            className="admin-surface space-y-1.5 rounded-xl px-4 py-2.5 text-xs"
           >
-            <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-admin-accent" />
-            <span className="min-w-0 truncate text-admin-fg">
-              {dropUpload.phase === "compressing" ? "正在浏览器压缩：" : "正在上传："}
-              {dropUpload.name}
-            </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-admin-raised">
-              <div
-                className="h-full bg-admin-accent transition-[width] duration-150"
-                style={{ width: `${dropUpload.progress}%` }}
-              />
+            <div className="flex items-center gap-3">
+              <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-admin-accent" />
+              <span className="min-w-0 truncate text-admin-fg">
+                {(dropUpload?.phase ?? activeUpload?.phase) === "compressing" ? "正在浏览器压缩" : "正在上传"}
+                {dropUpload?.name ? `：${dropUpload.name}` : ""}
+              </span>
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-admin-raised">
+                <div
+                  className="h-full bg-admin-accent transition-[width] duration-150"
+                  style={{ width: `${dropUpload?.progress ?? activeUpload?.progress ?? 0}%` }}
+                />
+              </div>
+              <span className="shrink-0 font-admin-mono text-admin-fg-2 tabular-nums">
+                {formatUploadProgressLabel(
+                  dropUpload?.phase ?? activeUpload?.phase ?? null,
+                  dropUpload?.progress ?? activeUpload?.progress ?? 0,
+                )}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  if (dropUpload) dropAbortRef.current?.abort();
+                  else activeUpload?.cancelUpload();
+                }}
+                className="h-6 px-1.5 text-xs text-admin-fg-2 hover:text-admin-fg"
+              >
+                <X aria-hidden="true" className="size-3.5" />
+                取消
+              </Button>
             </div>
-            <span className="shrink-0 font-admin-mono text-admin-fg-2 tabular-nums">
-              {formatUploadProgressLabel(dropUpload.phase, dropUpload.progress)}
-            </span>
+            {(() => {
+              const detail = dropUpload ? dropUpload.detail : activeUpload?.statusDetail;
+              const transfer = dropUpload ? dropUpload.transfer : activeUpload?.transfer;
+              const phase = dropUpload ? dropUpload.phase : activeUpload?.phase;
+              const transferText =
+                phase === "uploading" && transfer && transfer.total > 0
+                  ? `${formatFileSizeMB(transfer.loaded)} / ${formatFileSizeMB(transfer.total)}`
+                  : null;
+              const line = [detail, transferText].filter(Boolean).join(" · ");
+              return line ? <p className="pl-6 font-admin-mono text-[11px] text-admin-fg-3">{line}</p> : null;
+            })()}
           </motion.div>
         ) : null}
       </AnimatePresence>

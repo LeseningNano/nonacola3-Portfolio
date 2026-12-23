@@ -6,6 +6,7 @@ import {
   buildCompressionSummary,
   compressVideoFile,
   computeCompressedVideoDimensions,
+  describeCompressionStatus,
   formatFileSizeMB,
   shouldCapFrameRate,
   shouldUseCompressedVideo,
@@ -54,16 +55,28 @@ test("formatFileSizeMB and buildCompressionSummary format real savings cleanly",
   assert.equal(summary, "已压缩 66.0 MB → 8.4 MB（节省 87%）");
 
   assert.equal(
-    buildCompressionSummary({
+    describeCompressionStatus({
       file: new File(["x"], "hero.mp4", { type: "video/mp4" }),
       compressed: false,
-      preset: "original",
-      originalBytes: 10_000_000,
-      finalBytes: 10_000_000,
-      reason: "original-preset",
+      preset: "hero",
+      originalBytes: 66 * 1024 * 1024,
+      finalBytes: 66 * 1024 * 1024,
+      reason: "error",
     }),
-    null,
+    "编码不兼容，已回退原文件 · 66.0 MB",
   );
+});
+
+test("mediabunny Quality with explicit { bitrate } resolves to exact finite bitrate instead of Infinity", async () => {
+  const { Quality } = await import("mediabunny");
+  const heroQuality = new Quality({ bitrate: VIDEO_COMPRESSION_PRESETS.hero.videoBitrate });
+  const rateControl = (
+    heroQuality as unknown as {
+      _toVideoRateControl: (codec: string, width: number, height: number) => { bitrate: number };
+    }
+  )._toVideoRateControl("avc", 1920, 1080);
+  assert.equal(rateControl.bitrate, VIDEO_COMPRESSION_PRESETS.hero.videoBitrate);
+  assert.equal(Number.isFinite(rateControl.bitrate), true);
 });
 
 test("compressVideoFile bypasses on original preset or when WebCodecs is unavailable", async () => {
@@ -102,6 +115,15 @@ test("mediabunny is strictly dynamically imported in lib/compress-video.ts and n
   const compressSource = readFileSync(new URL("../lib/compress-video.ts", import.meta.url), "utf8");
   assert.match(compressSource, /await import\("mediabunny"\)/);
   assert.doesNotMatch(compressSource, /^import\s+(?!type\b).*from\s+["']mediabunny["']/m);
+  assert.match(
+    compressSource,
+    /new mb\.Quality\(\{\s*bitrate:\s*spec\.videoBitrate\s*\}\)/,
+    "mediabunny Quality(number) treats bare numbers as qualitative 0..1 level and yields bitrate: Infinity; must pass { bitrate }",
+  );
+  assert.match(
+    compressSource,
+    /new mb\.Quality\(\{\s*bitrate:\s*spec\.audioBitrate\s*\?\?\s*192_000\s*\}\)/,
+  );
 
   const root = path.resolve(new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
   const publicDirs = [path.join(root, "app"), path.join(root, "components")];

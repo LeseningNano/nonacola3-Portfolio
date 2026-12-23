@@ -17,20 +17,20 @@ export const VIDEO_COMPRESSION_PRESETS: Record<VideoCompressionPreset, VideoComp
     preset: "hero",
     label: "首页背景优化（静音）",
     shortLabel: "背景压缩",
-    description: "≤1080p · ≤30fps · 约 3.5 Mbps · 自动静音 + 秒播优化",
+    description: "≤1080p · ≤30fps · 约 2.5 Mbps · 自动静音 + 秒播优化",
     maxDimension: 1920,
     maxFrameRate: 30,
-    videoBitrate: 3_500_000,
+    videoBitrate: 2_500_000,
     discardAudio: true,
   },
   standard: {
     preset: "standard",
     label: "Web 压缩（保留音频）",
     shortLabel: "Web 压缩",
-    description: "≤1080p · 约 6 Mbps · 保留音频 + 秒播优化",
+    description: "≤1080p · 约 5 Mbps · 保留音频 + 秒播优化",
     maxDimension: 1920,
     maxFrameRate: 60,
-    videoBitrate: 6_000_000,
+    videoBitrate: 5_000_000,
     audioBitrate: 192_000,
     discardAudio: false,
   },
@@ -146,9 +146,33 @@ export function buildCompressionSummary(result: VideoCompressionResult): string 
   return `已压缩 ${formatFileSizeMB(result.originalBytes)} → ${formatFileSizeMB(result.finalBytes)}（节省 ${savedPct}%）`;
 }
 
+export function describeCompressionStatus(result: VideoCompressionResult): string {
+  const summary = buildCompressionSummary(result);
+  if (summary) return summary;
+  const sizeLabel = formatFileSizeMB(result.finalBytes);
+  switch (result.reason) {
+    case "original-preset":
+      return `原画直传 · ${sizeLabel}`;
+    case "already-small":
+      return `文件已足够小，直接上传 · ${sizeLabel}`;
+    case "not-smaller":
+      return `原视频已充分压缩，保留原文件 · ${sizeLabel}`;
+    case "unsupported-browser":
+      return `当前浏览器不支持硬件压缩，使用原文件 · ${sizeLabel}`;
+    case "audio-unsupported":
+      return `当前浏览器不支持该音轨重编码，保留原文件 · ${sizeLabel}`;
+    default:
+      return `编码不兼容，已回退原文件 · ${sizeLabel}`;
+  }
+}
+
 function replaceExtensionWithMp4(fileName: string): string {
   const base = fileName.replace(/\.[^.]+$/, "") || "video";
   return `${base}.mp4`;
+}
+
+function createAbortError(): Error {
+  return new Error("上传已取消");
 }
 
 export async function compressVideoFile(
@@ -156,8 +180,13 @@ export async function compressVideoFile(
   options: {
     preset?: VideoCompressionPreset;
     onProgress?: (percentage: number) => void;
+    signal?: AbortSignal;
   } = {},
 ): Promise<VideoCompressionResult> {
+  if (options.signal?.aborted) {
+    throw createAbortError();
+  }
+
   const preset = options.preset ?? "standard";
   const spec = VIDEO_COMPRESSION_PRESETS[preset];
   const fallback = (reason: VideoCompressionFallbackReason): VideoCompressionResult => ({
@@ -182,6 +211,12 @@ export async function compressVideoFile(
   }
 
   let input: import("mediabunny").Input | null = null;
+  let conversion: import("mediabunny").Conversion | null = null;
+  const onAbort = () => {
+    void conversion?.cancel();
+  };
+  options.signal?.addEventListener("abort", onAbort, { once: true });
+
   try {
     const mb = await import("mediabunny");
     input = new mb.Input({
@@ -201,6 +236,10 @@ export async function compressVideoFile(
       input.getPrimaryAudioTrack().catch(() => null),
     ]);
 
+    if (options.signal?.aborted) {
+      throw createAbortError();
+    }
+
     const targetDims = computeCompressedVideoDimensions(
       displayWidth,
       displayHeight,
@@ -218,7 +257,7 @@ export async function compressVideoFile(
 
     const videoOptions: import("mediabunny").ConversionVideoOptions = {
       codec: "avc",
-      quality: new mb.Quality(spec.videoBitrate),
+      quality: new mb.Quality({ bitrate: spec.videoBitrate }),
       keyFrameInterval: 3,
       forceTranscode: true,
       ...(targetDims ? { width: targetDims.width, height: targetDims.height } : {}),
@@ -229,10 +268,10 @@ export async function compressVideoFile(
       ? { discard: true }
       : {
           codec: "aac",
-          quality: new mb.Quality(spec.audioBitrate ?? 192_000),
+          quality: new mb.Quality({ bitrate: spec.audioBitrate ?? 192_000 }),
         };
 
-    const conversion = await mb.Conversion.init({
+    conversion = await mb.Conversion.init({
       input,
       output,
       tracks: "primary",
@@ -281,9 +320,13 @@ export async function compressVideoFile(
       finalBytes: compressedFile.size,
     };
   } catch (error) {
+    if (options.signal?.aborted) {
+      throw createAbortError();
+    }
     console.warn("[compressVideoFile] Falling back to original upload:", error);
     return fallback("error");
   } finally {
+    options.signal?.removeEventListener("abort", onAbort);
     input?.dispose();
   }
 }
