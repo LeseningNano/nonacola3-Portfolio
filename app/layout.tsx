@@ -69,7 +69,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh-CN" className="dark" style={{ backgroundColor: "#0a0a0a" }}>
+    // 沉浸式翻译等扩展会在水合前给 html 添加主题属性，仅在根元素容忍差异。
+    <html lang="zh-CN" className="dark" style={{ backgroundColor: "#0a0a0a" }} suppressHydrationWarning>
       <body className={`${inter.className} ${montserrat.variable} ${bitcount.variable} ${jetbrainsMono.variable} ${notoSansSC.variable} bg-[#0a0a0a] text-white antialiased`}>
         <ToastProvider>
           <ChunkRecovery />

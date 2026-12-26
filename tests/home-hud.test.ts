@@ -170,6 +170,19 @@ test("HomeHud prerenders the viewport, black fade-in veil, non-selectable HUD, l
   assert.ok(infoIndex > newsFeedIndex, "INFO should sit below NEWS FEED");
 });
 
+test("the home ID stays accessible while its decorative ink draws once after the veil", async () => {
+  const markup = await renderHud();
+  const ink = markup.match(/>nonacola3<\/h1>(<svg[^>]*hud-id-ink[\s\S]*?<\/svg>)/)?.[1] ?? "";
+  assert.match(ink, /aria-hidden="true"/);
+  assert.match(ink, /pointer-events-none/);
+  assert.doesNotMatch(ink, /hud-id-note-compact/);
+  const delays = [...ink.matchAll(/animation-delay:(\d+)ms/g)].map(match => Number(match[1]));
+  assert.ok(delays.length > 1 && delays[0] >= 750);
+  assert.ok(delays.every((delay, index) => !index || delay > delays[index - 1]));
+  const css = readFileSync("app/globals.css", "utf8");
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.hud-id-ink path\s*\{[^}]*animation-name: hud-id-draw/);
+});
+
 test("HomeHud spans the Works action and shows empty states without a reel, works, or news", async () => {
   const markup = await renderHud({
     heroVideoUrl: null,
@@ -305,6 +318,7 @@ test("HomeHud renders text co-brand, internal CTA, accent theme, NEW badge, and 
   assert.match(markup, /--hud-accent-fg:#ffffff/);
   assert.match(markup, /ep01-poster\.webp/);
   assert.match(markup, /data-hud-event-cobrand="text"/);
+  assert.match(markup, /hud-id-note-compact/);
   assert.match(markup, />FEATURED RELEASE</);
   assert.match(markup, />AFTERGLOW</);
   assert.match(markup, /data-hud-event-cta="internal"[^>]*href="\/works\/work-newest"/);

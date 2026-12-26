@@ -617,6 +617,33 @@ body::after {
 }
 /* end 首页黑色渐入遮罩 */
 
+/* 首页 ID 手绘批注。平板双栏和联名模式下将批注收至标题上方。 */
+.hud-id-ink {
+  color: #000;
+  /* 暗色视频帧上保留笔迹边缘。 */
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 65%));
+}
+.hud-id-note-compact {
+  transform: translate(-204px, -38px);
+}
+@media (48rem <= width < 64rem) {
+  .hud-id-note {
+    transform: translate(-204px, -38px);
+  }
+}
+@keyframes hud-id-draw {
+  from { stroke-dashoffset: 1.05; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud-id-ink path {
+    stroke-dasharray: 1 1.1;
+    animation-name: hud-id-draw;
+    animation-timing-function: ease-in-out;
+    animation-fill-mode: backwards;
+  }
+}
+
 /* Works Showreel 开场：中线亮起后上下黑幕拉开（与首页加载画面同款）。
    黑幕在 570ms 后开始，700ms 后结束，与 works-intro.tsx 的 INTRO_TOTAL_MS = 1270 对应。 */
 .reel-curtain-top {

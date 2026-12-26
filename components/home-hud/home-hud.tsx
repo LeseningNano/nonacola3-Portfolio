@@ -26,6 +26,7 @@ import {
 } from "@/lib/home-hud";
 import type { SiteNoticeValue } from "@/lib/site-notice";
 import { HudInfoDrawer } from "./hud-info-drawer";
+import { IdScribble } from "./id-scribble";
 
 export interface HomeHudProps {
   heroVideoUrl: string | null;
@@ -331,12 +332,15 @@ export function HomeHud({
   }, []);
 
   const headingNode = (
-    <h1
-      className="whitespace-nowrap text-[clamp(2.4rem,11vw,3.5rem)] leading-[0.95] font-normal tracking-[-0.03em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] sm:text-6xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]"
-      style={{ fontFamily: "var(--font-montserrat)" }}
-    >
-      {siteConfig.name}
-    </h1>
+    <div className="relative w-fit shrink-0">
+      <h1
+        className="whitespace-nowrap text-[clamp(2.4rem,11vw,3.5rem)] leading-[0.95] font-normal tracking-[-0.03em] drop-shadow-[0_2px_18px_rgba(0,0,0,0.45)] sm:text-6xl md:text-6xl lg:text-7xl xl:text-8xl 2xl:text-[6.5rem] min-[2000px]:text-[7.5rem]"
+        style={{ fontFamily: "var(--font-montserrat)" }}
+      >
+        {siteConfig.name}
+      </h1>
+      <IdScribble compact={Boolean(activeEvent?.coBrand)} />
+    </div>
   );
 
   const ctaClassName = `group flex min-h-12 w-full items-center gap-2.5 border px-3.5 text-xs font-semibold tracking-[0.12em] transition-opacity hover:opacity-95 active:opacity-85 motion-reduce:transition-none xl:min-h-[52px] xl:text-[13px] 2xl:min-h-14 2xl:px-4 2xl:text-sm min-[2000px]:min-h-16 min-[2000px]:px-5 min-[2000px]:text-[15px] ${focusRing}`;
