@@ -73,7 +73,7 @@ export function ShowreelFeature({ showreelUrl, videoType, posterUrl, duration }:
       <div ref={fade} className="mt-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <p className="text-xs tracking-[0.28em] text-neutral-400">{copy.showreel.label}</p>
-          <h2 id="showreel-heading" className="mt-2 text-xl text-white md:text-2xl">
+          <h2 id="showreel-heading" className="mt-2 text-xl text-balance text-white md:text-2xl">
             {copy.showreel.title}
           </h2>
           <p className="mt-2 max-w-xl text-sm leading-6 text-neutral-400">

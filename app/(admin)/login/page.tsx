@@ -37,7 +37,7 @@ export default function LoginPage() {
       <form
         onSubmit={handleSubmit}
         aria-labelledby="login-title"
-        className="w-full max-w-[22.5rem] space-y-4 rounded-lg border border-admin-line bg-admin-panel p-6"
+        className="w-full max-w-[22.5rem] space-y-4 rounded-[var(--ui-panel-radius)] border border-admin-line bg-admin-panel p-6"
       >
         <div className="space-y-1.5 pb-2">
           <p className="font-pixel text-2xl leading-none text-white">nonacola3</p>
@@ -51,7 +51,7 @@ export default function LoginPage() {
             autoComplete="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="h-9"
+            className="h-[var(--ui-touch)] md:h-[var(--ui-field)]"
           />
         </div>
         <div className="space-y-1.5">
@@ -62,7 +62,7 @@ export default function LoginPage() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="h-9"
+            className="h-[var(--ui-touch)] md:h-[var(--ui-field)]"
           />
         </div>
         {error ? (
@@ -71,7 +71,7 @@ export default function LoginPage() {
             {error}
           </p>
         ) : null}
-        <Button type="submit" className="h-9 w-full" disabled={loading}>
+        <Button type="submit" className="h-[var(--ui-touch)] w-full md:h-[var(--ui-field)]" disabled={loading}>
           {loading ? "登录中…" : "登录"}
         </Button>
       </form>

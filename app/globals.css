@@ -49,6 +49,17 @@
 }
 
 :root {
+  /* nonacola3 — DESIGN.md. Existing Tailwind spacing, type and breakpoints remain canonical. */
+  --portfolio-canvas: #0a0a0a;
+  --hud-canvas: #080809;
+  --ui-works-max: 1200px;
+  --ui-workbench-max: 90rem;
+  --admin-sidebar-width: 14rem;
+  --ui-title: 1.75rem;
+  --ui-control: 2rem;
+  --ui-field: 2.25rem;
+  --ui-touch: 2.75rem;
+  --ui-panel-radius: 0.75rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -149,9 +160,9 @@
   --admin-line-strong: #32323b;
   --admin-fg: #f4f4f5;
   --admin-fg-2: #a1a1aa;
-  --admin-fg-3: #71717a;
+  --admin-fg-3: #90909b;
   --admin-accent: #ff5a1f;
-  --admin-accent-fg: #ffffff;
+  --admin-accent-fg: #09090b;
   --admin-accent-text: #ff8a5c;
   --admin-success: #34d399;
   --admin-success-text: #4ade80;
@@ -199,13 +210,13 @@
   --admin-line-strong: #d1d1d8;
   --admin-fg: #111114;
   --admin-fg-2: #52525b;
-  --admin-fg-3: #85858f;
+  --admin-fg-3: #686873;
   --admin-accent: #ea4c14;
-  --admin-accent-fg: #ffffff;
-  --admin-accent-text: #d9410c;
+  --admin-accent-fg: #09090b;
+  --admin-accent-text: #bc380a;
   --admin-success: #10b981;
-  --admin-success-text: #059669;
-  --admin-danger: #e11d48;
+  --admin-success-text: #047352;
+  --admin-danger: #c11640;
   --admin-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.035);
   --admin-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
   --popover: #ffffff;

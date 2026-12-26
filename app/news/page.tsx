@@ -41,7 +41,7 @@ export default async function NewsPage() {
   }));
 
   return (
-    <SmoothScrollContainer className="min-h-screen bg-[#0a0a0a] text-white">
+    <SmoothScrollContainer className="min-h-screen bg-[var(--portfolio-canvas)] text-white">
       <ScrollMemory page="news" />
       <main className="w-full px-6 pt-28 md:px-12 md:pt-36 lg:px-16">
         <div className="page-cap">

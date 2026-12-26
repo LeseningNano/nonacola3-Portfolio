@@ -31,7 +31,7 @@ export function AdminPageHeader({ title, subtitle, meta, description, actions, b
           )
         ) : null}
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h1 aria-label={subtitle} className="font-pixel text-[1.75rem] leading-none tracking-wide text-admin-fg">{title}</h1>
+          <h1 aria-label={subtitle} className="font-pixel text-[length:var(--ui-title)] leading-none tracking-wide text-admin-fg">{title}</h1>
           <span aria-hidden="true" className="text-sm font-medium text-admin-fg-2">{subtitle}</span>
         </div>
         {meta ? <p className="font-admin-mono text-xs text-admin-fg-3 tabular-nums">{meta}</p> : null}

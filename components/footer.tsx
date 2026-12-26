@@ -17,7 +17,7 @@ function scrollToTop() {
 
 // 页脚宽度跟随所在页面的正文，左右边缘对齐：
 // home  = 首页区块（lg 64px 边距 + .page-cap 1920 上限）
-// works = /works 的 main（max-w-[1200px] 及同样的内边距）
+// works = /works 的 main（max-w-[var(--ui-works-max)] 及同样的内边距）
 // 社交链接不放页脚：首页 about. 与 /works 联系区各自列出。
 const WIDTH_CLASS = {
   home: "px-6 md:px-12 lg:px-16",
@@ -26,7 +26,7 @@ const WIDTH_CLASS = {
 
 const INNER_CLASS = {
   home: "page-cap",
-  works: "mx-auto max-w-[1200px] px-5 sm:px-8 md:px-12",
+  works: "mx-auto max-w-[var(--ui-works-max)] px-5 sm:px-8 md:px-12",
 } as const;
 
 export function Footer({ width = "home" }: { width?: keyof typeof INNER_CLASS }) {

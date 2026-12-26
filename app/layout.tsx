@@ -27,6 +27,8 @@ const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat
 const bitcount = Bitcount_Grid_Single({
   subsets: ["latin"],
   weight: "400",
+  // Next.js 没有这款像素字体的度量数据，直接沿用下方显式回退栈。
+  adjustFontFallback: false,
   variable: "--font-bitcount",
   fallback: ["Noto Sans SC", "PingFang SC", "Microsoft YaHei", "sans-serif"],
 });

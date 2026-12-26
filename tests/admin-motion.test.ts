@@ -73,7 +73,8 @@ test("AdminWorkbenchShell uses unified 90rem canvas, dual theme toggle, and 0ms 
   assert.match(shell, /AdminWorkbenchProvider/);
   assert.match(shell, /data-admin-theme=\{theme\}/);
   assert.match(shell, /toggleTheme/);
-  assert.match(shell, /max-w-\[90rem\]/);
+  assert.ok(shell.includes("max-w-[var(--ui-workbench-max)]"));
+  assert.match(read("app/globals.css"), /--ui-workbench-max:\s*90rem;/);
   assert.match(shell, /layoutId=\{`admin-nav-active-\$\{scope\}`\}/);
   assert.match(shell, /放弃未保存的更改/);
 

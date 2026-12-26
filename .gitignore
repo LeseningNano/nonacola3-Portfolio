@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+/.ui-review/
 
 # next.js
 /.next/

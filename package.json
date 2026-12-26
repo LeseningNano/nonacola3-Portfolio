@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "ui:review": "node .agents/skills/nonacola-ui/scripts/review.mjs",
     "build": "prisma migrate deploy && next build --webpack",
     "start": "next start",
     "postinstall": "prisma generate",
@@ -47,6 +48,7 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
+    "playwright-core": "1.66.1",
     "shadcn": "^4.13.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.13",

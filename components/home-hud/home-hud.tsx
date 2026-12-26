@@ -352,11 +352,11 @@ export function HomeHud({
 
   return (
     <main
-      className="relative min-h-[100dvh] w-full select-none bg-[#080809] text-white md:h-screen md:overflow-hidden"
+      className="relative min-h-[100dvh] w-full select-none bg-[var(--hud-canvas)] text-white md:h-screen md:overflow-hidden"
       style={eventThemeStyle}
     >
       <div className="relative min-h-[100dvh] w-full md:h-full md:min-h-0" inert={showShowreel} aria-hidden={showShowreel || undefined}>
-        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080809] md:absolute">
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--hud-canvas)] md:absolute">
           <div
             className="absolute inset-0 bg-cover bg-center"
             style={{ backgroundImage: `url(${JSON.stringify(posterUrl)})` }}

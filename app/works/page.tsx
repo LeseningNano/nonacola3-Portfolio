@@ -59,10 +59,10 @@ export default async function WorksPage() {
   const groups = groupWorksByYear(works);
 
   return (
-    <SmoothScrollContainer className="min-h-screen bg-[#0a0a0a] text-white">
+    <SmoothScrollContainer className="min-h-screen bg-[var(--portfolio-canvas)] text-white">
       <WorksLanguageProvider>
         <ScrollMemory page="works" />
-        <main className="mx-auto max-w-[1200px] px-5 pb-20 pt-24 sm:px-8 md:px-12 md:pt-24">
+        <main className="mx-auto max-w-[var(--ui-works-max)] px-5 pb-20 pt-24 sm:px-8 md:px-12 md:pt-24">
           <WorksIntro
             headerAction={
               <div className="shrink-0" data-works-language-toggle="">

@@ -435,7 +435,7 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
   return (
     <div
       data-admin-theme={theme}
-      className="min-h-screen bg-admin-canvas text-admin-fg transition-colors duration-200 [--admin-sidebar-width:14rem]"
+      className="min-h-screen bg-admin-canvas text-admin-fg transition-colors duration-200"
     >
       {/* Desktop Sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-admin-line bg-admin-panel px-3 py-5 transition-colors duration-200 md:flex">
@@ -485,7 +485,7 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
 
       {/* Unified Full-Width 2K-Ready Canvas */}
       <main className="min-w-0 px-4 py-6 md:ml-[var(--admin-sidebar-width)] md:px-6 md:py-7 lg:px-8">
-        <div className="mx-auto w-full max-w-[90rem]">
+        <div className="mx-auto w-full max-w-[var(--ui-workbench-max)]">
           <WorkbenchViewport />
           {children}
         </div>
@@ -549,10 +549,10 @@ export function AdminShell({
       <AdminNavigationGuardProvider>
         <div
           data-admin-theme="dark"
-          className="min-h-screen bg-admin-canvas text-admin-fg [--admin-sidebar-width:14rem]"
+          className="min-h-screen bg-admin-canvas text-admin-fg"
         >
           <main className="min-w-0 px-4 py-6 md:ml-[var(--admin-sidebar-width)] md:px-6 md:py-8 lg:px-8">
-            <div className="mx-auto w-full max-w-[90rem]">{children}</div>
+            <div className="mx-auto w-full max-w-[var(--ui-workbench-max)]">{children}</div>
           </main>
           <span className="sr-only">{userName}</span>
         </div>
