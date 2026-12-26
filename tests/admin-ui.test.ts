@@ -8,6 +8,7 @@ import { AdminStatus } from "../components/admin/admin-status";
 import { AdminPageHeader } from "../components/admin/admin-page-header";
 import { AdminFormSection } from "../components/admin/admin-form-section";
 import { AdminEmptyState } from "../components/admin/admin-empty-state";
+import { AdminSearch } from "../components/admin/admin-search";
 import { MediaUploadButton } from "../components/admin/media-picker";
 import { MediaField } from "../components/admin/media-field";
 import { MediaLibrary } from "../components/admin/media-library";
@@ -53,6 +54,15 @@ test("empty states name the space and offer an action", () => {
   const markup = renderToStaticMarkup(createElement(AdminEmptyState, { icon: Film, title: "还没有作品", action: createElement("a", { href: "/x" }, "新建作品") }));
   assert.match(markup, />还没有作品</);
   assert.match(markup, /href="\/x"/);
+});
+
+test("list searches expose zero matches and only offer clear when populated", () => {
+  const search = (value: string) => renderToStaticMarkup(createElement(AdminSearch, {
+    id: "works-search", label: "搜索作品", placeholder: "搜索", onChange: () => {}, value, resultCount: 0,
+  }));
+  assert.doesNotMatch(search(""), /清空搜索|0 条/);
+  assert.match(search("no results"), /role="status"[^>]*>0 条</);
+  assert.match(search("no results"), /aria-label="清空搜索"/);
 });
 
 test("admin dates use dotted mono format and tolerate missing values", () => {

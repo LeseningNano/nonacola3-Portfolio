@@ -49,6 +49,12 @@ test("News filters preserve newest-first source order and search title or body",
   assert.deepEqual(filterAdminPosts(posts, "all", "article").map(({ id }) => id), ["a"]);
 });
 
+test("tag search respects publication filters and handles untagged posts", () => {
+  const posts = [post("a", null, "alpha", true), { ...post("b", null, "beta", false), tag: "TODO" }];
+  assert.deepEqual(filterAdminPosts(posts, "all", " todo "), [posts[1]]);
+  assert.deepEqual(filterAdminPosts(posts, "published", "TODO"), []);
+});
+
 test("News editor actions reflect current publication state", () => {
   assert.deepEqual(getPostEditorActions(false), {
     secondary: { label: "保存草稿", published: false },

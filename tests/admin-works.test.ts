@@ -190,6 +190,16 @@ test("admin work filtering searches title and category and can limit featured wo
   assert.deepEqual(filterAdminWorks(works, "", true).map(({ id }) => id), ["a"]);
 });
 
+test("work search matches tools and roles while respecting the featured filter", () => {
+  const works = [
+    adminWork("a", "Intro", "PV", true),
+    { ...adminWork("b", "Clip", "PV", false), role: "动态设计", tools: "Blender · After Effects" },
+  ];
+  assert.deepEqual(filterAdminWorks(works, " blender ", false), [works[1]]);
+  assert.deepEqual(filterAdminWorks(works, "动态", false), [works[1]]);
+  assert.deepEqual(filterAdminWorks(works, "blender", true), []);
+});
+
 test("work payload preserves explicit clears while omitting nothing from the controlled form", () => {
   const state = createWorkFormState(adminWork("a", "Work", "PV", false));
   const payload = createWorkPayload({ ...state, summary: "", role: "", date: "" });

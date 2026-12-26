@@ -205,18 +205,13 @@ export function NewsWorkspace() {
 
       {/* Pinned Collapsible Homepage Site Notice Banner */}
       <section aria-label="首页公告横幅" className="admin-surface overflow-hidden rounded-xl">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-admin-raised text-admin-accent">
               <Megaphone aria-hidden="true" className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-medium text-admin-fg">首页顶部公告横幅</h2>
-                <AdminStatus tone={noticeState.draft.enabled ? "published" : "draft"}>
-                  {noticeState.draft.enabled ? "已开启" : "已关闭"}
-                </AdminStatus>
-              </div>
+              <h2 className="text-sm font-medium text-admin-fg">首页顶部公告横幅</h2>
               <p className="mt-0.5 truncate text-xs text-admin-fg-3">
                 {noticeState.draft.text.trim()
                   ? `${noticeState.draft.text.trim()}${noticeState.draft.href.trim() ? " ↗" : ""}`
@@ -226,7 +221,11 @@ export function NewsWorkspace() {
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
+            <AdminStatus tone={noticeState.draft.enabled ? "published" : "draft"}>
+              {noticeState.draft.enabled ? "已开启" : "已关闭"}
+            </AdminStatus>
             <Switch
+              className="data-[size=default]:h-6 data-[size=default]:w-10 px-1 after:inset-x-0 after:-inset-y-2.5"
               checked={noticeState.draft.enabled}
               disabled={noticeSaving}
               aria-label="启用首页公告"
@@ -242,7 +241,7 @@ export function NewsWorkspace() {
               type="button"
               aria-expanded={noticeOpen}
               onClick={() => setNoticeOpen((v) => !v)}
-              className={adminSecondaryActionClass}
+              className={cn(adminSecondaryActionClass, "ml-auto max-sm:h-10")}
             >
               <span>{noticeOpen ? "收起" : "编辑公告"}</span>
               <ChevronDown
@@ -388,6 +387,7 @@ export function NewsWorkspace() {
             id="news-search"
             label="搜索内容"
             placeholder="搜索标题、正文或标签"
+              resultCount={visiblePosts.length}
             value={query}
             onChange={setQuery}
           />
@@ -473,9 +473,10 @@ export function NewsWorkspace() {
                         type="button"
                         onClick={() => navigate(`/dashboard/news/${post.id}/edit`)}
                         aria-label={`编辑 ${content}`}
-                        className="col-start-2 row-start-1 min-w-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto"
+                        title={content}
+                        className="col-start-2 row-start-1 min-h-6 min-w-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto"
                       >
-                        <span className="block truncate text-sm font-medium text-admin-fg">
+                        <span className="line-clamp-2 text-sm font-medium wrap-anywhere text-admin-fg sm:block sm:truncate">
                           {content}
                         </span>
                         {kind === "article" ? (
@@ -495,16 +496,21 @@ export function NewsWorkspace() {
                         )}
                       </span>
 
-                      <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-3 lg:col-auto lg:row-auto">
+                      <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:col-auto lg:row-auto">
                         <AdminStatus tone={post.published ? "published" : "draft"}>
                           {post.published ? "已发布" : "草稿"}
                         </AdminStatus>
                         <time
-                          className="font-admin-mono text-xs text-admin-fg-3 tabular-nums lg:hidden"
+                          className="shrink-0 font-admin-mono text-xs text-admin-fg-3 tabular-nums lg:hidden"
                           dateTime={post.createdAt}
                         >
                           {formatAdminDate(post.createdAt)}
                         </time>
+                        {post.tag ? (
+                          <span className="max-w-full truncate rounded-md bg-admin-raised px-1.5 py-0.5 text-[11px] text-admin-fg-2 lg:hidden">
+                            {post.tag}
+                          </span>
+                        ) : null}
                       </div>
 
                       <time

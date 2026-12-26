@@ -708,7 +708,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                 <AdminSearch
                   id="works-search"
                   label="搜索作品"
-                  placeholder="搜索标题、分类或工具"
+                  placeholder="搜索标题、分类、职责或工具"
+                  resultCount={visibleWorks.length}
                   value={query}
                   onChange={setQuery}
                 />
@@ -801,13 +802,17 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             <button
                               type="button"
                               onClick={() => navigate(`/dashboard/works/${work.id}/edit`)}
+                              title={meta ? `${work.title} · ${meta}` : work.title}
                               className="col-start-2 row-start-1 min-w-0 self-end rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto lg:self-center"
                             >
-                              <span className="block truncate text-sm font-medium text-admin-fg">
+                              <span className="line-clamp-2 text-sm font-medium wrap-anywhere text-admin-fg sm:block sm:truncate">
                                 {work.title}
                               </span>
                               {meta ? (
-                                <span className="mt-1 block truncate font-admin-mono text-xs text-admin-fg-3">
+                                <span className={cn(
+                                  "mt-1 font-admin-mono text-xs wrap-anywhere text-admin-fg-3",
+                                  query.trim() ? "block" : "line-clamp-2 sm:block sm:truncate",
+                                )}>
                                   {meta}
                                 </span>
                               ) : null}

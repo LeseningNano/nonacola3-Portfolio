@@ -78,6 +78,7 @@ const mediaSortOptions: Array<{ value: MediaLibrarySort; label: string }> = [
 
 export function MediaLibrary() {
   const workbench = useOptionalAdminWorkbench();
+  const setMediaInventory = workbench?.setMediaInventory;
   const { error: toastError, success: toastSuccess } = useToast();
 
   const initialFiles = workbench?.mediaInventory?.files ?? [];
@@ -96,9 +97,9 @@ export function MediaLibrary() {
         }
       : null,
   );
-  const [loading, setLoading] = useState(() => !workbench?.mediaInventory);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const loading = !inventory && !loadError;
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [filter, setFilter] = useState<MediaLibraryFilter>("all");
   const [sort, setSort] = useState<MediaLibrarySort>("newest");
@@ -114,26 +115,14 @@ export function MediaLibrary() {
   const dropAbortRef = useRef<AbortController | null>(null);
   const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setRefreshing));
 
-  // Sync from workbench pre-warmed store whenever it updates
-  useEffect(() => {
-    const cached = workbench?.mediaInventory;
-    if (!cached || state.deletingUrl) return;
-    const frame = requestAnimationFrame(() => {
-      dispatch({ type: "replace-files", files: cached.files });
-      setInventory({ count: cached.count, totalSize: cached.totalSize, totalSizeMB: cached.totalSizeMB });
-      setLoading(false);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [workbench?.mediaInventory, state.deletingUrl]);
-
   const invalidateInventoryRequests = useCallback(() => {
     inventoryRequest.invalidate();
   }, [inventoryRequest]);
 
+  // 仅在挂载时读取工作台快照。刷新依赖稳定的 setter，写回缓存不会再次发起请求。
   const loadInventory = useCallback(async () => {
     const request: InventoryRequest = inventoryRequest.start();
     setLoadError(null);
-    if (!workbench?.mediaInventory) setLoading(true);
     try {
       const response = await fetch("/api/blob-usage", { signal: request.controller.signal });
       if (!response.ok) throw new Error(await responseError(response));
@@ -148,18 +137,16 @@ export function MediaLibrary() {
         totalSizeMB: data.totalSizeMB,
         files: data.files,
       };
-      workbench?.setMediaInventory(nextInventory);
+      setMediaInventory?.(nextInventory);
       dispatch({ type: "replace-files", files: nextInventory.files });
       setInventory({ count: nextInventory.count, totalSize: nextInventory.totalSize, totalSizeMB: nextInventory.totalSizeMB });
-      setLoading(false);
     } catch (error) {
       if (!inventoryRequest.isCurrent(request) || request.controller.signal.aborted) return;
       setLoadError(error instanceof Error ? error.message : fallbackError);
-      setLoading(false);
     } finally {
       inventoryRequest.finish(request);
     }
-  }, [inventoryRequest, workbench]);
+  }, [inventoryRequest, setMediaInventory]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -199,21 +186,20 @@ export function MediaLibrary() {
         throw new Error(errorMessage(payload));
       }
       dispatch({ type: "delete-success" });
-      setInventory((current) => {
-        if (!current) return current;
-        const nextTotalSize = Math.max(0, current.totalSize - file.size);
+      if (inventory) {
+        const nextTotalSize = Math.max(0, inventory.totalSize - file.size);
         const next = {
-          count: Math.max(0, current.count - 1),
+          count: Math.max(0, inventory.count - 1),
           totalSize: nextTotalSize,
           totalSizeMB: (nextTotalSize / (1024 * 1024)).toFixed(2),
         };
-        workbench?.setMediaInventory((prev) =>
+        setInventory(next);
+        setMediaInventory?.((prev) =>
           prev
             ? { ...next, files: prev.files.filter((item) => item.url !== file.url) }
             : prev,
         );
-        return next;
-      });
+      }
       toastSuccess("媒体已删除");
       setSuccessMessage(`媒体已删除：${file.pathname}`);
     } catch (error) {
@@ -468,7 +454,7 @@ export function MediaLibrary() {
             onChange={setFilter}
           />
         )}
-        search={<AdminSearch id="media-search" label="按文件名搜索" placeholder="按文件名搜索" value={query} onChange={setQuery} />}
+        search={<AdminSearch id="media-search" label="按文件名搜索" placeholder="按文件名搜索" value={query} onChange={setQuery} resultCount={loading || loadError ? undefined : visibleFiles.length} />}
         actions={(
           <>
             <Menu>

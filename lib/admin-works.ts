@@ -102,8 +102,8 @@ export function filterAdminWorks(
     if (featuredOnly && !work.featured) return false;
     if (!normalizedQuery) return true;
 
-    return [work.title, work.category].some((value) =>
-      value.toLocaleLowerCase().includes(normalizedQuery),
+    return [work.title, work.category, work.role, work.tools].some((value) =>
+      value?.toLocaleLowerCase().includes(normalizedQuery),
     );
   });
 }

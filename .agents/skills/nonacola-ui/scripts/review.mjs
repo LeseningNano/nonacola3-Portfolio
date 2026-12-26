@@ -121,6 +121,12 @@ async function capture(path, width, height, theme, index) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.name));
+  let inventoryRequests = 0;
+  if (path === "/dashboard/media") {
+    page.on("request", request => {
+      if (request.url() === origin + "/api/blob-usage") inventoryRequests++;
+    });
+  }
   const tag = [index, path.split("?")[0].replace(/\W+/g, "-").slice(1) || "home", theme, width].join("-");
   const report = { path, width, height, theme, failures: [], review: [] };
   try {
@@ -139,6 +145,11 @@ async function capture(path, width, height, theme, index) {
       });
     }
     if (theme !== "default") await page.locator('[data-admin-theme="' + theme + '"]').first().waitFor();
+    if (path === "/dashboard/media") {
+      await page.locator("#media-search").waitFor();
+      await page.getByRole("status", { name: "正在加载媒体库" }).waitFor({ state: "hidden", timeout: 30000 });
+      if (await page.locator("main [role=alert]").count()) errors.push("media inventory unavailable");
+    }
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await page.waitForTimeout(900);
     const missingImages = await page.evaluate(async () => {
@@ -175,6 +186,7 @@ async function capture(path, width, height, theme, index) {
   } catch (error) {
     report.failures.push(error.message.split("\n")[0]);
   } finally {
+    if (inventoryRequests > 1) errors.push("media inventory requested " + inventoryRequests + " times without interaction");
     report.failures.push(...errors);
     results.push(report);
     console.log(tag, report.failures.length ? report.failures : "OK", "review:", report.review.length);

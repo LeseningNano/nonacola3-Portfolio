@@ -155,8 +155,8 @@ export function filterAdminPosts(
     if (filter === "draft" && post.published !== false) return false;
     if (!normalizedQuery) return true;
 
-    return [post.title ?? "", post.body].some((value) =>
-      value.toLocaleLowerCase().includes(normalizedQuery),
+    return [post.title, post.body, post.tag].some((value) =>
+      value?.toLocaleLowerCase().includes(normalizedQuery),
     );
   });
 }

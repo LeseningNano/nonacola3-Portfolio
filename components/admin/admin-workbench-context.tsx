@@ -341,30 +341,36 @@ export function AdminWorkbenchProvider({
       if (controller.signal.aborted) return;
       setMediaError(error instanceof Error ? error.message : "操作失败，请稍后重试。");
     } finally {
-      if (!controller.signal.aborted) {
+      if (mediaAbortRef.current === controller) {
+        mediaAbortRef.current = null;
         setMediaLoading(false);
         setMediaRefreshing(false);
       }
     }
   }, []);
 
-  // Warm up R2 media inventory quietly right after workbench mounts so opening Media is 0ms!
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (!mediaHasLoadedRef.current) {
-        void refreshMediaInventory({ silent: true });
-      }
-    }, 450);
-    return () => {
-      window.clearTimeout(timer);
-      mediaAbortRef.current?.abort();
-    };
-  }, [refreshMediaInventory]);
-
   const route = useMemo(
     () => parseAdminRoute(locationState.pathname, locationState.search),
     [locationState.pathname, locationState.search],
   );
+
+  // 媒体页自己刷新清单，进入时取消其他页面的预取，避免旧响应覆盖新数据。
+  const inLibrary = route.section === "media";
+  useEffect(() => {
+    if (inLibrary) {
+      mediaAbortRef.current?.abort();
+      return;
+    }
+    if (mediaInventory) return;
+    const timer = window.setTimeout(() => {
+      if (!mediaAbortRef.current) {
+        void refreshMediaInventory({ silent: true });
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [inLibrary, mediaInventory, refreshMediaInventory]);
+
+  useEffect(() => () => mediaAbortRef.current?.abort(), []);
 
   const value = useMemo<AdminWorkbenchContextValue>(
     () => ({

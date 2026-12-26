@@ -1,26 +1,57 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { useRef } from "react";
+import { Search, X } from "lucide-react";
 
-export function AdminSearch({ id, label, value, placeholder, onChange }: {
+export function AdminSearch({ id, label, value, placeholder, onChange, resultCount }: {
   id: string;
   label: string;
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
+  resultCount?: number;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  const showCount = Boolean(value.trim()) && resultCount !== undefined;
+
+  function clear() {
+    onChange("");
+    input.current?.focus();
+  }
+
   return (
-    <div className="relative min-w-0">
+    <div className="flex h-[var(--ui-touch)] min-w-0 items-center gap-2 rounded-lg border border-admin-line-strong bg-admin-raised pl-2.5 text-admin-fg-3 transition-colors focus-within:border-admin-accent focus-within:bg-admin-panel focus-within:ring-2 focus-within:ring-admin-accent/25 sm:h-[var(--ui-field)]">
       <label htmlFor={id} className="sr-only">{label}</label>
-      <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-admin-fg-3" />
+      <Search aria-hidden="true" className="size-4 shrink-0" />
       <input
+        ref={input}
         id={id}
         type="search"
         value={value}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className="h-8 w-full min-w-0 rounded-lg border border-admin-line bg-admin-raised pr-2.5 pl-8 text-[13px] text-admin-fg placeholder:text-admin-fg-3 transition-colors focus:border-admin-accent focus:bg-admin-panel focus:outline-none"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && value && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.stopPropagation();
+            clear();
+          }
+        }}
+        className="h-full min-w-0 flex-1 bg-transparent text-base text-admin-fg outline-none placeholder:text-admin-fg-3 sm:text-[13px] [&::-webkit-search-cancel-button]:appearance-none"
       />
+      <span role="status" className="shrink-0 text-xs tabular-nums">
+        {showCount ? `${resultCount} 条` : null}
+      </span>
+      {value ? (
+        <button
+          type="button"
+          aria-label="清空搜索"
+          onClick={clear}
+          className="grid h-full w-11 shrink-0 place-items-center rounded-md hover:bg-admin-selected hover:text-admin-fg focus-visible:outline-2 focus-visible:outline-admin-accent sm:w-8"
+        >
+          <X aria-hidden="true" className="size-4" />
+        </button>
+      ) : null}
     </div>
   );
 }
