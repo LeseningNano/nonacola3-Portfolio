@@ -356,6 +356,23 @@ export async function runAdminFlows(context, origin, results) {
       await input("works-search").waitFor();
     });
 
+    await check("The works toolbar returns in one step when Showreel closes", async () => {
+      const toggle = button("Showreel");
+      const panel = page.locator("[data-showreel-settings]");
+      const gap = () => input("works-search").evaluate(field =>
+        field.getBoundingClientRect().top - document.querySelector("main header").getBoundingClientRect().bottom);
+      const initial = await gap();
+      await toggle.press("Enter");
+      await panel.waitFor();
+      assert.ok(await gap() > initial);
+      await toggle.tap();
+      // At zero height the exit animation can still keep the panel mounted.
+      await panel.waitFor({ state: "hidden" });
+      assert.ok(Math.abs(await gap() - initial) <= 1, "collapsed Showreel left an extra gap");
+      await panel.waitFor({ state: "detached" });
+      assert.ok(Math.abs(await gap() - initial) <= 1, "toolbar moved when Showreel unmounted");
+    });
+
     await check("Discard protection and ordering retry", async () => {
       await button("排序模式").tap();
       const next = page.locator('button[aria-label^="下移 "]:enabled').first();

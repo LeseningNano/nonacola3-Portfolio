@@ -294,7 +294,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
     } else if (isShowreelDirty && !showreelSaving) void saveShowreel();
   });
   return (
-    <div className="space-y-5">
+    <>
       {review}
       <AdminPageHeader
         title="WORKS"
@@ -322,7 +322,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
               />
               <ChevronDown
                 aria-hidden="true"
-                className={cn("size-3.5 transition-transform duration-200", showreelOpen && "rotate-180")}
+                className={cn("size-3.5 transition-transform duration-200 motion-reduce:transition-none", showreelOpen && "rotate-180")}
               />
             </button>
             <button
@@ -363,7 +363,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             transition={ADMIN_SPRING}
             className="overflow-hidden"
           >
-            <div className="admin-surface rounded-xl p-5 space-y-5">
+            {/* Keep the extra gap inside the animated height so it collapses with the panel. */}
+            <div className="admin-surface mt-5 space-y-5 rounded-xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-admin-line pb-3.5">
                 <div className="space-y-0.5">
                   <h2 className="text-sm font-medium text-admin-fg">Works Showreel</h2>
@@ -560,7 +561,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={ADMIN_MORPH_TRANSITION}
-            className="space-y-4"
+            className="mt-5 space-y-4"
           >
             <div className="admin-surface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs text-admin-fg-2">
               <div className="flex items-center gap-2">
@@ -772,7 +773,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={ADMIN_MORPH_TRANSITION}
-            className="space-y-4"
+            className="mt-5 space-y-4"
           >
             <AdminToolbar
               filters={(
@@ -981,6 +982,6 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }
