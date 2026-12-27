@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import { saveSetting } from "@/lib/admin-setting-write";
+import { resolveShowreelSettings } from "@/lib/admin-settings";
 import { requireAdmin } from "@/lib/api-auth";
-import { success, fail, revalidateTags } from "@/lib/api-utils";
+import { fail, revalidateTags } from "@/lib/api-utils";
 import { showreelMutateSchema } from "@/lib/schemas";
 import { revalidatePath } from "next/cache";
 import { getShowreel } from "@/lib/data";
@@ -19,24 +20,26 @@ export async function POST(request: Request) {
   const authorizationError = await requireAdmin();
   if (authorizationError) return authorizationError;
 
-  const parsed = showreelMutateSchema.safeParse(await request.json());
+  const parsed = showreelMutateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return fail(parsed.error.issues[0]?.message ?? "参数无效", 422);
   }
   const b = parsed.data;
   const meta = createShowreelMetaUpdate(b.posterUrl, b.duration);
 
-  try {
-    await db.showreel.upsert({
+  const fields = { showreelUrl: b.showreelUrl, videoType: b.videoType ?? "url", ...meta };
+  return saveSetting({
+    expected: b.expected,
+    read: async db => resolveShowreelSettings(await db.showreel.findUnique({ where: { id: "singleton" } })),
+    write: async db => resolveShowreelSettings(await db.showreel.upsert({
       where: { id: "singleton" },
-      update: { showreelUrl: b.showreelUrl, videoType: b.videoType ?? "url", ...meta },
-      create: { id: "singleton", showreelUrl: b.showreelUrl, videoType: b.videoType ?? "url", ...meta },
-    });
-    revalidateTags("showreel");
-    revalidatePath("/");
-    revalidatePath("/works");
-    return success();
-  } catch {
-    return fail("Failed to update", 500);
-  }
+      update: fields,
+      create: { id: "singleton", ...fields },
+    })),
+    revalidate() {
+      revalidateTags("showreel");
+      revalidatePath("/");
+      revalidatePath("/works");
+    },
+  });
 }

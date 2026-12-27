@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { filterMediaPickerFiles } from "../components/admin/media-picker";
 import { MediaField } from "../components/admin/media-field";
 import { installUnsavedAdminHistoryGuard } from "../lib/admin-history-guard";
+import { parseWorkDraft } from "../lib/work-draft";
 import {
   ADMIN_NAV_ITEMS,
   guardAdminAction,
@@ -16,12 +17,14 @@ import {
 import {
   confirmWorkEditorNavigation,
   createWorkFormState,
+  createWorkChanges,
   createWorkPayload,
   filterAdminWorks,
   moveWork,
   reduceOrderState,
   reduceWorkEditorState,
   serializeAdminWork,
+  validateWorkEditor,
   validateReorderItems,
   type ReorderItem,
 } from "../lib/admin-works";
@@ -154,6 +157,55 @@ test("Work editor has one action header, one media slot per field, and no editab
   for (const route of ["app/(admin)/dashboard/works/[id]/edit/page.tsx", "app/(admin)/dashboard/works/new/page.tsx", "app/(admin)/dashboard/news/[id]/edit/page.tsx"]) {
     assert.doesNotMatch(readFileSync(resolve(process.cwd(), route), "utf8"), /AdminPageHeader/, route);
   }
+});
+
+test("work editor identifies every invalid field before creating a public work", () => {
+  const form = createWorkFormState();
+  assert.deepEqual(Object.keys(validateWorkEditor(form)), ["title", "category", "embedUrl"]);
+  const valid = { ...form, title: "T", category: "VFX", embedUrl: "/media/video.mp4" };
+  assert.deepEqual(validateWorkEditor(valid), {});
+  const errors = validateWorkEditor({
+    ...valid, title: "   ", summary: "字".repeat(501), tools: "x".repeat(201),
+    description: "![上传中：image…](uploading:abcd-1)", date: "invalid",
+  });
+  for (const field of ["title", "summary", "tools", "description", "date"] as const) {
+    assert.ok(errors[field], field);
+  }
+});
+
+test("work edits never reset order, media or featured flags from a stale tab", () => {
+  const baseline = { ...createWorkFormState(), title: "原始标题", featured: true, order: 4, summary: "abc" };
+  assert.deepEqual(createWorkChanges({ ...baseline, title: " 新标题 ", order: 0 }, baseline), { title: "新标题" });
+  assert.deepEqual(createWorkChanges({ ...baseline, featured: false, summary: "" }, baseline),
+    { featured: false, summary: null });
+  assert.deepEqual(createWorkChanges(baseline, baseline), {});
+});
+
+test("late restoration of a stored draft cannot overwrite new keystrokes", () => {
+  const empty = createWorkFormState();
+  const draft = { ...empty, title: "暂存的旧版本" };
+  const initial = { form: empty, baseline: empty, status: "clean" as const, error: null };
+  const edited = reduceWorkEditorState(initial, { type: "field", field: "title", value: "新输入" });
+  assert.equal(reduceWorkEditorState(edited, { type: "restore-draft", form: draft }), edited);
+  assert.equal(reduceWorkEditorState(initial, { type: "restore-draft", form: draft }).form.title, draft.title);
+});
+
+test("local work drafts accept unfinished forms, drop extra properties and reject corrupt or pending uploads", () => {
+  const initial = createWorkFormState();
+  const draft = { ...initial, title: "未完成", description: "Markdown" };
+  assert.deepEqual(parseWorkDraft(JSON.stringify({ ...draft, irrelevant: true })), draft);
+  assert.equal(parseWorkDraft("{"), null);
+  assert.equal(parseWorkDraft(JSON.stringify({ ...draft, featured: "true" })), null);
+  assert.equal(parseWorkDraft(JSON.stringify({ ...draft, description: "![上传](uploading:test-1)" })), null);
+  const restored = reduceWorkEditorState(
+    { form: initial, baseline: initial, status: "clean", error: null },
+    { type: "draft", form: draft },
+  );
+  assert.equal(restored.status, "clean");
+  assert.equal(restored.form.title, "未完成");
+  const typed = reduceWorkEditorState(restored, { type: "field", field: "title", value: "另一个版本" });
+  assert.equal(typed.status, "dirty");
+  assert.equal(typed.baseline.title, "未完成");
 });
 
 test("admin works serialization emits ISO dates without mutating nullable fields", () => {
@@ -514,6 +566,9 @@ test("media picker excludes non-MP4 library videos when the caller accepts only 
     filterMediaPickerFiles(files, "video", "video/mp4").map(({ pathname }) => pathname),
     ["uploads/hero.mp4"],
   );
+  assert.deepEqual(filterMediaPickerFiles(files, "video", "video/*", " SHOWReel "), [files[1]]);
+  assert.deepEqual(filterMediaPickerFiles(files, "video", "video/mp4", "SHOWReel"), []);
+  assert.deepEqual(filterMediaPickerFiles(files, "image", undefined, "hero"), []);
 });
 
 test("Works row preview icon merges classes so it really hides on phones", () => {

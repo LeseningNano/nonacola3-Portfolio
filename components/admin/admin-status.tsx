@@ -41,7 +41,7 @@ export function AdminStatus({ tone, children, className }: { tone: AdminStatusTo
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -3 }}
         transition={ADMIN_MORPH_TRANSITION}
-        className={cn("inline-flex w-max items-center gap-1.5 text-xs leading-4", text[tone], className)}
+        className={cn("inline-flex w-max items-center gap-1.5 text-xs leading-4", text[tone], tone === "error" && "max-w-full wrap-anywhere", className)}
       >
         {tone === "saving"
           ? <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />

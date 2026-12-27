@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   createUploadPlaceholder,
+  previewMarkdown,
   getBlockInsertion,
   pickPastedImages,
   replaceUploadPlaceholder,
@@ -14,6 +15,11 @@ import { MarkdownBody } from "../components/markdown-body";
 const editorSource = readFileSync(new URL("../components/markdown-editor.tsx", import.meta.url), "utf8");
 
 // 5. 图片 / 视频要单独成段：前后都留空行，不能贴在当前这行文字后面
+test("preview shows upload progress without rendering empty sources or changing normal images", () => {
+  const { markdown } = createUploadPlaceholder("[a]\nb.png");
+  assert.equal(previewMarkdown(markdown + "\n![title](/file.png)"), "「图片上传中…」\n![title](/file.png)");
+});
+
 test("block insertion pads a blank line on both sides when the cursor is mid-text", () => {
   const value = "第一段文字后面";
   const { text, cursor } = getBlockInsertion(value, 4, 4, "![图](a.png)");

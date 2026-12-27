@@ -86,10 +86,14 @@ export function getActiveAdminItem(pathname: string): AdminNavItemId | null {
   return ADMIN_NAV_ITEMS.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`))?.id ?? null;
 }
 
+// Dashboard dates use the site's time zone on both the server and the client.
+const adminDate = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
 export function formatAdminDate(iso: string | null): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())}`;
+  return adminDate.formatToParts(date).filter((part) => part.type !== "literal").map((part) => part.value).join(".");
 }

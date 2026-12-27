@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
   ExternalLink,
@@ -13,20 +13,22 @@ import {
   Save,
   Undo2,
 } from "lucide-react";
+import { useSettingEditor } from "@/components/admin/setting-editor";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminStatus } from "@/components/admin/admin-status";
 import {
   useAdminWorkbench,
-  type HeroSettingsValue,
 } from "@/components/admin/admin-workbench-context";
 import { MediaField } from "@/components/admin/media-field";
+import { drawPosterFrame } from "@/components/admin/capture-frame";
+import { focusEditorField, saveShortcut, useSaveShortcut } from "@/components/admin/editor-feedback";
 import { uploadMediaFile } from "@/components/admin/media-picker";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/toast";
+import { resolveFrameKey } from "@/lib/admin-media-source";
 import {
-  createSaveableSettingState,
-  isSaveableSettingDirty,
-  reduceSaveableSettingState,
+  resolveHeroSettings,
+  validateHeroDraft,
 } from "@/lib/admin-settings";
 import { siteConfig } from "@/lib/config";
 import {
@@ -34,6 +36,11 @@ import {
   DEFAULT_HERO_POSTER_URL,
   formatStageTimecode,
 } from "@/lib/hero";
+
+function hasCurrentFrame(video: HTMLVideoElement) {
+  return !video.error && !video.seeking && video.readyState >= video.HAVE_CURRENT_DATA
+    && video.videoWidth > 0 && video.videoHeight > 0;
+}
 
 function canvasToPosterBlob(canvas: HTMLCanvasElement): Promise<{ blob: Blob; ext: "webp" | "jpg" }> {
   return new Promise((resolve, reject) => {
@@ -62,42 +69,81 @@ function canvasToPosterBlob(canvas: HTMLCanvasElement): Promise<{ blob: Blob; ex
 }
 
 export function HomeWorkspace() {
-  const { hero, setHero, works, posts, setViewDirty, refreshMediaInventory } = useAdminWorkbench();
-  const { error: toastError, success: toastSuccess } = useToast();
+  const {
+    hero, setHero, works, posts, setViewDirty, refreshMediaInventory, mediaInventory, frameLibraryBase,
+  } = useAdminWorkbench();
+  const { error: toastError, success: toastSuccess, dismiss: dismissToast } = useToast();
 
-  const [state, dispatch] = useReducer(
-    reduceSaveableSettingState<HeroSettingsValue>,
-    hero,
-    createSaveableSettingState,
-  );
-  const isDirty = isSaveableSettingDirty(state);
+  const { state, dispatch, dirty: isDirty, save, review } = useSettingEditor({
+    initial: hero, commit: setHero, endpoint: "/api/hero", method: "PUT", operation: "hero-settings",
+  });
   const saving = state.status === "saving";
   const value = state.draft;
 
   const stageVideoRef = useRef<HTMLVideoElement>(null);
   const [showHudOverlay, setShowHudOverlay] = useState(true);
-  const [stagePlaying, setStagePlaying] = useState(true);
+  const [stagePlaying, setStagePlaying] = useState(false);
+  const [frameReady, setFrameReady] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const captureRequest = useRef<AbortController | null>(null);
   const [stageCurrentTime, setStageCurrentTime] = useState(0);
   const [stageDuration, setStageDuration] = useState(0);
-  const [corsBlockedForUrl, setCorsBlockedForUrl] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [captureProgress, setCaptureProgress] = useState(0);
 
   useEffect(() => {
-    setViewDirty(isDirty);
+    setViewDirty(isDirty || capturing);
     return () => setViewDirty(false);
-  }, [isDirty, setViewDirty]);
+  }, [capturing, isDirty, setViewDirty]);
+  useEffect(() => () => captureRequest.current?.abort(), []);
 
   const previewPoster = value.posterUrl.trim() || DEFAULT_HERO_POSTER_URL;
-  const previewVideo = value.videoUrl.trim();
-  const corsBlocked = Boolean(previewVideo) && corsBlockedForUrl === previewVideo;
+  const invalid = validateHeroDraft(value);
+  const previewVideo = invalid.videoUrl ? "" : value.videoUrl.trim();
+  const canCapture = frameReady && !previewError && !capturing && !saving;
   const latestPosts = posts.filter((p) => p.published).slice(0, 2);
+
+  const syncStage = useCallback(() => {
+    const video = stageVideoRef.current;
+    if (!video) return;
+    setPreviewError(Boolean(video.error));
+    setStagePlaying(!video.paused && !video.ended && !video.error);
+    setStageDuration(Number.isFinite(video.duration) ? video.duration : 0);
+    setStageCurrentTime(video.currentTime || 0);
+    setFrameReady(hasCurrentFrame(video));
+  }, []);
+
+  const attachStage = useCallback((video: HTMLVideoElement | null) => {
+    stageVideoRef.current = video;
+    // Cached videos may have loaded or failed before React attached its event handlers.
+    if (video) syncStage();
+  }, [syncStage]);
+
+  useEffect(() => {
+    const video = stageVideoRef.current;
+    if (!video) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const pauseIfNeeded = () => {
+      if (reduced.matches || document.hidden) video.pause();
+    };
+    if (!reduced.matches && !document.hidden) void video.play().catch(() => undefined);
+    reduced.addEventListener("change", pauseIfNeeded);
+    document.addEventListener("visibilitychange", pauseIfNeeded);
+    return () => {
+      video.pause();
+      reduced.removeEventListener("change", pauseIfNeeded);
+      document.removeEventListener("visibilitychange", pauseIfNeeded);
+    };
+  }, [previewVideo]);
+
+  useSaveShortcut(() => { if (isDirty && !capturing && !saving) void saveHero(); });
 
   function toggleStagePlayback() {
     const video = stageVideoRef.current;
     if (!video) return;
     if (video.paused) {
-      void video.play().catch(() => undefined);
+      void video.play().catch(() => toastError("暂时无法播放，请检查视频地址或稍后重试。", "hero-preview"));
     } else {
       video.pause();
     }
@@ -106,29 +152,30 @@ export function HomeWorkspace() {
   function seekStage(nextTime: number) {
     const video = stageVideoRef.current;
     if (!video || !Number.isFinite(nextTime)) return;
+    video.pause();
     video.currentTime = nextTime;
     setStageCurrentTime(nextTime);
   }
 
   async function captureCurrentFrame() {
     if (!previewVideo || capturing || saving) return;
-    if (corsBlocked) {
-      toastError("当前视频源未开启跨域访问（CORS），无法直接截帧，请先上传至 R2 媒体库或手动上传封面图");
-      return;
-    }
 
     const video = stageVideoRef.current;
-    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      toastError("视频帧尚未加载完成，请稍候片刻再截取");
+    if (!video || !hasCurrentFrame(video)) {
+      toastError("视频帧尚未加载完成，请稍候片刻再截取", "hero-capture");
       return;
     }
 
     const targetSize = computePosterFrameSize(video.videoWidth, video.videoHeight, 1600);
     if (!targetSize) {
-      toastError("无法读取当前视频画面尺寸");
+      toastError("无法读取当前视频画面尺寸", "hero-capture");
       return;
     }
 
+    dismissToast("hero-capture");
+    const controller = new AbortController();
+    captureRequest.current = controller;
+    video.pause();
     setCapturing(true);
     setCaptureProgress(0);
 
@@ -141,15 +188,16 @@ export function HomeWorkspace() {
         throw new Error("当前浏览器不支持画布截帧");
       }
 
-      ctx.drawImage(video, 0, 0, targetSize.width, targetSize.height);
+      const key = resolveFrameKey(previewVideo, frameLibraryBase, mediaInventory?.files);
+      await drawPosterFrame(ctx, video, key, controller.signal);
+      if (controller.signal.aborted) return;
 
       let exported: { blob: Blob; ext: "webp" | "jpg" };
       try {
         exported = await canvasToPosterBlob(canvas);
       } catch (err) {
         if (err instanceof DOMException && err.name === "SecurityError") {
-          setCorsBlockedForUrl(previewVideo);
-          throw new Error("当前视频源未开启跨域访问（CORS），无法直接截帧，请先上传至 R2 媒体库");
+          throw new Error("当前视频源不允许读取画面，请手动选择封面。");
         }
         throw err;
       }
@@ -160,39 +208,35 @@ export function HomeWorkspace() {
         lastModified: Date.now(),
       });
 
-      const uploadedUrl = await uploadMediaFile(file, "image", undefined, setCaptureProgress);
+      if (controller.signal.aborted) return;
+      const uploadedUrl = await uploadMediaFile(file, "image", undefined, setCaptureProgress, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       dispatch({ type: "change", value: { ...value, posterUrl: uploadedUrl } });
       void refreshMediaInventory({ silent: true });
-      toastSuccess("已截取当前帧并设为首屏底图，点击「保存首页设置」即可生效");
+      toastSuccess("已截取当前帧并设为首屏底图，点击「保存首页设置」即可生效", "hero-capture");
     } catch (error) {
+      if (controller.signal.aborted) return;
       const message = error instanceof Error ? error.message : "截帧上传失败，请重试";
-      toastError(message);
+      toastError(message, "hero-capture");
     } finally {
+      captureRequest.current = null;
       setCapturing(false);
       setCaptureProgress(0);
     }
   }
 
   async function saveHero() {
-    dispatch({ type: "save-start" });
-    try {
-      const response = await fetch("/api/hero", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          blobUrl: value.videoUrl,
-          posterUrl: value.posterUrl,
-        }),
-      });
-      const payload = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(payload.error ?? "保存失败，请重试");
-      dispatch({ type: "save-success" });
-      setHero(value);
-      toastSuccess("首页视觉已保存并同步");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "保存失败，请重试";
-      dispatch({ type: "save-error", message });
-      toastError(message);
+    if (capturing || saving || !isDirty) return;
+    if (invalid.videoUrl || invalid.posterUrl) {
+      setSubmitted(true);
+      focusEditorField(invalid.videoUrl ? "hero-video" : "hero-poster");
+      return;
+    }
+    const body = { blobUrl: value.videoUrl.trim(), posterUrl: value.posterUrl.trim() };
+    dismissToast("hero-capture");
+    if (await save(resolveHeroSettings(body), body)) {
+      setSubmitted(false);
+      toastSuccess("首页视觉已保存并同步", "hero-settings");
     }
   }
 
@@ -204,17 +248,18 @@ export function HomeWorkspace() {
 
   return (
     <div className="space-y-5">
+      {review}
       <AdminPageHeader
         title="HOME"
         subtitle="首页视觉"
-        description="管理锁屏 HUD 首页的背景循环影片与封面底图，可在上方大屏预览中拖动进度条并一键截帧作为首屏底图。"
+        description="设置首页循环视频和封面。拖动进度条选择画面，截帧后保存即可更新封面。"
         actions={(
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:h-[var(--ui-touch)] sm:[&>*]:h-[var(--ui-control)]">
             <a
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-admin-line-strong bg-admin-raised px-2.5 text-[13px] text-admin-fg transition-colors hover:bg-admin-selected"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-sm whitespace-nowrap border border-admin-line-strong bg-admin-raised px-2.5 text-[13px] text-admin-fg transition-colors hover:bg-admin-selected"
             >
               <ExternalLink aria-hidden="true" className="size-3.5" />
               <span>打开首页</span>
@@ -225,9 +270,13 @@ export function HomeWorkspace() {
                 size="sm"
                 variant="ghost"
                 disabled={saving || capturing}
-                onClick={() => dispatch({ type: "change", value: { ...state.saved } })}
+                onClick={() => {
+                  dismissToast("hero-capture");
+                  dismissToast("hero-settings");
+                  dispatch({ type: "change", value: { ...state.saved } });
+                }}
               >
-                <Undo2 aria-hidden="true" />
+                <Undo2 aria-hidden="true" className="max-sm:hidden" />
                 撤销
               </Button>
             ) : null}
@@ -236,6 +285,7 @@ export function HomeWorkspace() {
               size="sm"
               variant={isDirty ? "default" : "outline"}
               disabled={saving || capturing || !isDirty}
+              {...saveShortcut}
               onClick={() => void saveHero()}
             >
               {saving ? (
@@ -252,15 +302,16 @@ export function HomeWorkspace() {
       {/* Top: Enlarged 16:9 Cinema Stage Monitor + Frame Scrubber */}
       <section className="admin-surface min-w-0 space-y-3.5 rounded-xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h2 className="text-sm font-medium text-admin-fg">实时首页 HUD 氛围预览</h2>
-            <span className="font-admin-mono text-[11px] text-admin-fg-3">16 : 9 · STAGE</span>
+            <span className="font-admin-mono text-[11px] whitespace-nowrap text-admin-fg-3">16 : 9<span className="hidden sm:inline"> · STAGE</span></span>
           </div>
           <div className="flex items-center gap-2">
             <Button
               type="button"
               size="sm"
               variant="outline"
+              aria-pressed={showHudOverlay}
               onClick={() => setShowHudOverlay((prev) => !prev)}
             >
               {showHudOverlay ? (
@@ -274,38 +325,33 @@ export function HomeWorkspace() {
         </div>
 
         <div className="mx-auto w-full max-w-[min(100%,calc(62vh*16/9))] space-y-3">
-          <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-white/10 bg-[#080809] text-white select-none">
+          <div className="@container/stage relative aspect-video w-full overflow-hidden rounded-lg border border-white/10 bg-[#080809] text-white select-none">
             <div
               className="absolute inset-0 bg-cover bg-center"
               style={{ backgroundImage: `url(${JSON.stringify(previewPoster)})` }}
             />
             {previewVideo ? (
               <video
-                ref={stageVideoRef}
-                key={`${previewVideo}-${corsBlocked ? "nocors" : "cors"}`}
+                ref={attachStage}
+                key={previewVideo}
                 src={previewVideo}
                 poster={previewPoster}
-                crossOrigin={corsBlocked ? undefined : "anonymous"}
-                autoPlay
+                preload="metadata"
                 loop
                 muted
                 playsInline
                 onClick={toggleStagePlayback}
-                onPlay={() => setStagePlaying(true)}
-                onPause={() => setStagePlaying(false)}
-                onLoadedMetadata={(event) => {
-                  const vid = event.currentTarget;
-                  setStageDuration(Number.isFinite(vid.duration) ? vid.duration : 0);
-                  setStageCurrentTime(vid.currentTime || 0);
-                }}
-                onTimeUpdate={(event) => {
-                  setStageCurrentTime(event.currentTarget.currentTime);
-                }}
-                onError={() => {
-                  if (!corsBlocked && previewVideo) {
-                    setCorsBlockedForUrl(previewVideo);
-                  }
-                }}
+                onLoadStart={syncStage}
+                onLoadedMetadata={syncStage}
+                onDurationChange={syncStage}
+                onLoadedData={syncStage}
+                onCanPlay={syncStage}
+                onPlay={syncStage}
+                onPause={syncStage}
+                onSeeking={syncStage}
+                onSeeked={syncStage}
+                onError={syncStage}
+                onTimeUpdate={(event) => setStageCurrentTime(event.currentTarget.currentTime)}
                 className="absolute inset-0 size-full cursor-pointer object-cover"
               />
             ) : null}
@@ -325,25 +371,25 @@ export function HomeWorkspace() {
                 </div>
 
                 {/* Bottom HUD overlay preview */}
-                <div className="pointer-events-none absolute inset-x-8 bottom-7 flex items-end justify-between gap-6">
-                  <div className="space-y-3">
+                <div data-stage-hud className="pointer-events-none absolute inset-x-5 bottom-5 flex items-end justify-between gap-4 @md/stage:inset-x-6 @md/stage:bottom-6 @2xl/stage:inset-x-8 @2xl/stage:bottom-7 @2xl/stage:gap-6">
+                  <div className="shrink-0 space-y-2 @md/stage:space-y-3">
                     <p
-                      className="text-3xl leading-none font-normal tracking-[-0.03em] drop-shadow sm:text-4xl lg:text-5xl"
+                      className="text-2xl leading-none font-normal tracking-[-0.03em] drop-shadow @xs/stage:text-3xl @md/stage:text-4xl @2xl/stage:text-5xl"
                       style={{ fontFamily: "var(--font-montserrat)" }}
                     >
                       {siteConfig.name}
                     </p>
-                    <div className="flex items-center gap-2.5 font-admin-mono text-[11px] tracking-[0.16em]">
-                      <span className="bg-white px-4 py-2 font-semibold text-black">
+                    <div className="flex items-stretch gap-2 font-admin-mono text-[11px] tracking-[0.16em] whitespace-nowrap @md/stage:gap-2.5">
+                      <span className="inline-flex items-center bg-white px-2.5 py-2 font-semibold text-black @xs/stage:px-4">
                         WORKS · {String(works.length).padStart(2, "0")}
                       </span>
-                      <span className="border border-white/25 bg-black/55 px-4 py-2 text-white/90">
+                      <span className="inline-flex items-center border border-white/25 bg-black/55 px-2.5 py-2 text-white/90 @xs/stage:px-4">
                         REEL
                       </span>
                     </div>
                   </div>
 
-                  <div className="hidden w-64 space-y-2 border border-white/15 bg-black/65 p-3.5 backdrop-blur-md sm:block">
+                  <div className="hidden min-w-0 max-w-64 flex-1 space-y-2 border border-white/15 bg-black/65 p-3 backdrop-blur-md @md/stage:block @2xl/stage:p-3.5">
                     <p className="font-admin-mono text-[10px] tracking-[0.2em] text-white/45">
                       NEWS FEED
                     </p>
@@ -370,8 +416,9 @@ export function HomeWorkspace() {
                 size="sm"
                 variant="outline"
                 aria-label={stagePlaying ? "暂停预览视频" : "播放预览视频"}
+                disabled={previewError || capturing}
                 onClick={toggleStagePlayback}
-                className="h-8 w-8 shrink-0 px-0"
+                className="size-10 shrink-0 px-0 sm:size-9"
               >
                 {stagePlaying ? (
                   <Pause aria-hidden="true" className="size-3.5" />
@@ -392,16 +439,16 @@ export function HomeWorkspace() {
                 max={stageDuration > 0 ? stageDuration : 0}
                 step={0.05}
                 value={Math.min(stageCurrentTime, stageDuration || 0)}
-                disabled={stageDuration <= 0}
+                disabled={previewError || capturing || stageDuration <= 0}
                 onChange={(event) => seekStage(Number(event.target.value))}
-                className="h-1.5 min-w-[10rem] flex-1 cursor-pointer accent-admin-accent disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-8 min-w-28 flex-1 cursor-pointer accent-admin-accent disabled:cursor-not-allowed disabled:opacity-40"
               />
 
               <Button
                 type="button"
                 size="sm"
                 variant="secondary"
-                disabled={capturing || saving || corsBlocked}
+                disabled={!canCapture}
                 onClick={() => void captureCurrentFrame()}
               >
                 {capturing ? (
@@ -411,6 +458,15 @@ export function HomeWorkspace() {
                 )}
                 <span>{captureButtonLabel}</span>
               </Button>
+              {capturing ? (
+                <Button type="button" size="sm" variant="outline" onClick={() => captureRequest.current?.abort()}>取消截帧</Button>
+              ) : null}
+              {previewError ? (
+                <div className="flex w-full flex-wrap items-center gap-2 text-xs text-admin-danger" role="alert">
+                  无法加载预览，请检查视频链接和格式。
+                  <Button type="button" variant="outline" size="sm" onClick={() => stageVideoRef.current?.load()}>重新加载</Button>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -419,7 +475,7 @@ export function HomeWorkspace() {
       {/* Bottom: Media Configuration (2-column balanced layout) */}
       <section className="admin-surface min-w-0 space-y-4 rounded-xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-admin-line pb-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h2 className="text-sm font-medium text-admin-fg">背景媒体配置</h2>
             <span className="hidden text-xs text-admin-fg-3 sm:inline">
               · 如需修改首页右侧最新作品与动态，请直接在「作品」或「动态」板块维护
@@ -451,6 +507,7 @@ export function HomeWorkspace() {
         <div className="grid min-w-0 gap-5 lg:grid-cols-2">
           <MediaField
             id="hero-video"
+            error={submitted ? invalid.videoUrl : undefined}
             label="Hero 背景视频"
             kind="video"
             accept="video/mp4,video/webm"
@@ -459,15 +516,12 @@ export function HomeWorkspace() {
             value={value.videoUrl}
             disabled={saving || capturing}
             previewPoster={previewPoster}
-            onChange={(videoUrl) => {
-              setStageCurrentTime(0);
-              setStageDuration(0);
-              dispatch({ type: "change", value: { ...value, videoUrl } });
-            }}
+            onChange={(videoUrl) => dispatch({ type: "change", value: { ...value, videoUrl } })}
           />
 
           <MediaField
             id="hero-poster"
+            error={submitted ? invalid.posterUrl : undefined}
             label="首屏加载底图（Poster）"
             kind="image"
             optional
@@ -487,7 +541,7 @@ export function HomeWorkspace() {
                   type="button"
                   size="sm"
                   variant="secondary"
-                  disabled={saving || capturing || corsBlocked}
+                  disabled={!canCapture}
                   onClick={() => void captureCurrentFrame()}
                 >
                   {capturing ? (

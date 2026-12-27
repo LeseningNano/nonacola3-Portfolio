@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
 import { AdminWorkbenchShell } from "@/components/admin/admin-shell";
+import { frameLibraryBase } from "@/lib/admin-frame-source";
 import { serializeAdminPost } from "@/lib/admin-news";
 import { serializeAdminWork } from "@/lib/admin-works";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { DEFAULT_HERO_POSTER_URL, resolveHeroMedia } from "@/lib/hero";
-import { resolveShowreel } from "@/lib/showreel";
+import { resolveHeroSettings, resolveShowreelSettings } from "@/lib/admin-settings";
 import { resolveSiteNotice } from "@/lib/site-notice";
 
 export const dynamic = "force-dynamic";
@@ -44,25 +44,15 @@ export default async function DashboardLayout({
     db.siteNotice.findUnique({ where: { id: "singleton" } }).catch(() => null),
   ]);
 
-  const heroMedia = resolveHeroMedia(heroRecord);
-  const showreelValue = resolveShowreel(showreelRecord);
-
   return (
     <AdminWorkbenchShell
       userName={session.user.name}
       initialData={{
         works: works.map(serializeAdminWork),
+        frameLibraryBase: frameLibraryBase(),
         posts: posts.map(serializeAdminPost),
-        hero: {
-          videoUrl: heroMedia?.blobUrl ?? "",
-          posterUrl: heroMedia?.posterUrl ?? DEFAULT_HERO_POSTER_URL,
-        },
-        showreel: {
-          url: showreelValue.showreelUrl,
-          videoType: showreelValue.videoType,
-          posterUrl: showreelValue.posterUrl,
-          duration: showreelValue.duration,
-        },
+        hero: resolveHeroSettings(heroRecord),
+        showreel: resolveShowreelSettings(showreelRecord),
         notice: resolveSiteNotice(noticeRecord),
       }}
     >

@@ -8,7 +8,6 @@ import {
   ArrowDown,
   ArrowDownUp,
   ArrowUp,
-  Check,
   ChevronDown,
   Clapperboard,
   ExternalLink,
@@ -17,12 +16,12 @@ import {
   Loader2,
   MoreHorizontal,
   Plus,
+  RefreshCw,
   Save,
   SearchX,
   Sparkles,
   Trash2,
   Undo2,
-  X,
 } from "lucide-react";
 import {
   adminIconActionClass,
@@ -36,15 +35,20 @@ import {
   ADMIN_SPRING,
   ADMIN_SPRING_LAYOUT,
 } from "@/components/admin/admin-motion";
+import { useSettingEditor } from "@/components/admin/setting-editor";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminRowActions, useDeleteConfirmation } from "@/components/admin/admin-row-actions";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminStatus } from "@/components/admin/admin-status";
 import { AdminToolbar } from "@/components/admin/admin-toolbar";
 import {
   useAdminWorkbench,
+  useWorkspaceState,
   type ShowreelValue,
 } from "@/components/admin/admin-workbench-context";
 import { MediaField } from "@/components/admin/media-field";
+import { focusEditorField, saveShortcut, useSaveShortcut } from "@/components/admin/editor-feedback";
+import { settingsLimits } from "@/lib/editor-validation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
@@ -52,9 +56,8 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/toast";
 import { formatAdminDate } from "@/lib/admin-navigation";
 import {
-  createSaveableSettingState,
-  isSaveableSettingDirty,
-  reduceSaveableSettingState,
+  resolveShowreelSettings,
+  validateShowreelDraft,
 } from "@/lib/admin-settings";
 import {
   filterAdminWorks,
@@ -62,6 +65,7 @@ import {
   type ReorderItem,
   type WorkOrderState,
 } from "@/lib/admin-works";
+import { confirmAdminWrite, readSavedOrder, readWorkList } from "@/lib/admin-client";
 import { cn, getEmbedUrl } from "@/lib/utils";
 import type { Video } from "@/lib/types";
 
@@ -87,15 +91,16 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
     route,
     navigate,
     setViewDirty,
+    requestDiscard,
   } = useAdminWorkbench();
-  const { error: toastError, success: toastSuccess } = useToast();
+  const { error: toastError, success: toastSuccess, dismiss: dismissToast } = useToast();
 
-  const [query, setQuery] = useState("");
-  const [featuredOnly, setFeaturedOnly] = useState(false);
+  const [query, setQuery] = useWorkspaceState("works:query", "");
+  const [featuredOnly, setFeaturedOnly] = useWorkspaceState("works:featuredOnly", false);
   const reorderMode =
     route.section === "works" && route.view === "list" ? route.reorder : initialReorder;
-  const [showreelOpen, setShowreelOpen] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [showreelOpen, setShowreelOpen] = useWorkspaceState("works:showreelOpen", false);
+  const [confirmDeleteId, setConfirmDeleteId] = useDeleteConfirmation();
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Inline Reorder state
@@ -106,14 +111,16 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
   );
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [insertionIndex, setInsertionIndex] = useState<number | null>(null);
+  const [orderAnnouncement, setOrderAnnouncement] = useState("");
+  const [orderConflict, setOrderConflict] = useState(false);
 
   // Collapsible Showreel state
-  const [showreelState, showreelDispatch] = useReducer(
-    reduceSaveableSettingState<ShowreelValue>,
-    showreel,
-    createSaveableSettingState,
-  );
+  const { state: showreelState, dispatch: showreelDispatch, dirty: isShowreelDirty, save, review } = useSettingEditor({
+    initial: showreel, commit: setShowreel, endpoint: "/api/showreel", method: "POST", operation: "showreel",
+  });
   const [previewingEmbed, setPreviewingEmbed] = useState(false);
+  const [showreelSubmitted, setShowreelSubmitted] = useState(false);
+  const showreelErrors = showreelSubmitted ? validateShowreelDraft(showreelState.draft) : {};
 
   const worksById = useMemo(() => new Map(works.map((w) => [w.id, w])), [works]);
   const visibleWorks = useMemo(
@@ -122,118 +129,156 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
   );
   const featuredCount = useMemo(() => works.filter((w) => w.featured).length, [works]);
 
-  const isOrderDirty =
-    reorderMode && JSON.stringify(orderState.items) !== JSON.stringify(orderState.initial);
-  const isShowreelDirty = isSaveableSettingDirty(showreelState);
+  const isOrderDirty = reorderMode && orderState.status !== "clean" && orderState.status !== "saved";
 
   useEffect(() => {
     setViewDirty(isOrderDirty || isShowreelDirty);
     return () => setViewDirty(false);
   }, [isOrderDirty, isShowreelDirty, setViewDirty]);
 
-  useEffect(() => {
-    if (!confirmDeleteId) return;
-    const timer = window.setTimeout(() => setConfirmDeleteId(null), 5000);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setConfirmDeleteId(null);
+  function discardOrder(exit: boolean) {
+    const proceed = () => {
+      setOrderConflict(false);
+      orderDispatch({ type: "cancel" });
+      setOrderAnnouncement("已还原排序");
+      if (exit) navigate("/dashboard/works", { replace: true, bypassGuard: true });
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [confirmDeleteId]);
+    if (!isOrderDirty) return proceed();
+    requestDiscard({
+      title: "放弃本次排序？",
+      description: "作品顺序和精选状态将恢复到上次保存的版本。",
+      confirmLabel: "放弃排序",
+      proceed,
+    });
+  }
 
   function toggleReorderMode() {
     if (reorderMode) {
-      if (isOrderDirty) {
-        orderDispatch({ type: "cancel" });
-      }
-      navigate("/dashboard/works", { replace: true, bypassGuard: true });
+      discardOrder(true);
     } else {
+      setOrderConflict(false);
       // Sync order reducer with latest works before entering reorder mode
       orderDispatch({
         type: "save-success",
-        items: works.map(({ id, featured }, order) => ({ id, featured, order })),
+        items: createOrderStateFromWorks(works).items,
       });
       navigate("/dashboard/works?reorder=1", { replace: true, bypassGuard: true });
     }
   }
 
-  async function saveOrder() {
+  async function reloadOrder() {
+    dismissToast("works-order");
     orderDispatch({ type: "save-start" });
     try {
-      const committed = orderState.items.map((item, order) => ({ ...item, order }));
+      const fresh = await readWorkList(await fetch("/api/videos", { cache: "no-store" }));
+      setWorks(fresh);
+      orderDispatch({ type: "save-success", items: createOrderStateFromWorks(fresh).items });
+      setOrderConflict(false);
+      if (!fresh.length) navigate("/dashboard/works", { replace: true, bypassGuard: true });
+      toastSuccess("已载入最新作品列表", "works-order");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "载入失败，请重试";
+      orderDispatch({ type: "save-error", message });
+      toastError(message, "works-order");
+    }
+  }
+
+  async function saveOrder() {
+    if (!isOrderDirty || orderSaving) return;
+    if (orderConflict) {
+      requestDiscard({
+        title: "载入最新作品列表？",
+        description: "将放弃本页未保存的排序和精选更改。Showreel 的修改会保留。",
+        confirmLabel: "载入最新列表",
+        proceed: () => void reloadOrder(),
+      });
+      return;
+    }
+    dismissToast("works-order");
+    orderDispatch({ type: "save-start" });
+    try {
+      const items = orderState.items.map((item, order) => ({ ...item, order }));
       const response = await fetch("/api/videos/reorder", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: committed }),
+        body: JSON.stringify({ items, previous: orderState.initial }),
       });
-      const result = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "保存排序失败");
+      if (response.status === 409) {
+        setOrderConflict(true);
+        orderDispatch({ type: "save-error", message: "作品列表已在其他页面更新，载入最新列表后才能重新排序" });
+        return;
+      }
+      const committed = await readSavedOrder(response, items);
 
       orderDispatch({ type: "save-success", items: committed });
       setWorks((current) => {
         const byId = new Map(current.map((w) => [w.id, w]));
-        return committed
+        const reordered = committed
           .map((item) => {
             const found = byId.get(item.id);
             return found ? { ...found, order: item.order, featured: item.featured } : null;
           })
           .filter((item): item is Video => item !== null);
+        const savedIds = new Set(committed.map((item) => item.id));
+        return [...reordered, ...current.filter((item) => !savedIds.has(item.id))];
       });
-      toastSuccess("作品排序已保存");
+      toastSuccess("作品排序已保存", "works-order");
     } catch (error) {
       const message = error instanceof Error ? error.message : "保存排序失败";
       orderDispatch({ type: "save-error", message });
-      toastError(message);
+      toastError(message, "works-order");
     }
   }
 
   async function saveShowreel() {
-    showreelDispatch({ type: "save-start" });
-    try {
-      const draft = showreelState.draft;
-      const response = await fetch("/api/showreel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          showreelUrl: draft.url,
-          videoType: draft.videoType,
-          posterUrl: draft.posterUrl,
-          duration: draft.duration,
-        }),
-      });
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "保存 Showreel 失败");
-      showreelDispatch({ type: "save-success" });
-      setShowreel(draft);
-      toastSuccess("Showreel 已保存");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "保存失败，请重试";
-      showreelDispatch({ type: "save-error", message });
-      toastError(message);
+    if (showreelSaving || !isShowreelDirty) return;
+    const invalid = validateShowreelDraft(showreelState.draft);
+    if (invalid.url || invalid.posterUrl) {
+      setShowreelSubmitted(true);
+      setShowreelOpen(true);
+      const videoField = showreelState.draft.videoType === "upload" ? "showreel-video" : "showreel-url";
+      focusEditorField(invalid.url ? videoField : "showreel-poster");
+      return;
+    }
+    const value = showreelState.draft;
+    const body = {
+      showreelUrl: value.url.trim(), videoType: value.videoType,
+      posterUrl: value.posterUrl.trim(), duration: value.duration.trim(),
+    };
+    if (await save(resolveShowreelSettings(body), body)) {
+      setShowreelSubmitted(false);
+      toastSuccess("Showreel 已保存", "showreel");
+    } else {
+      setShowreelOpen(true);
     }
   }
 
   async function deleteWork(id: string) {
+    if (deletingId) return;
     setConfirmDeleteId(null);
     setDeletingId(id);
     try {
       const response = await fetch(`/api/videos/${id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("删除失败");
+      await confirmAdminWrite(response, "删除失败");
       removeWork(id);
-      toastSuccess("作品已删除");
+      toastSuccess("作品已删除", "work-delete:" + id);
     } catch (error) {
-      toastError(error instanceof Error ? error.message : "删除失败");
+      toastError(error instanceof Error ? error.message : "删除失败", "work-delete:" + id);
     } finally {
       setDeletingId(null);
     }
   }
 
+  function moveOrderItem(from: number, to: number) {
+    if (orderSaving || to < 0 || to >= orderState.items.length || from === to) return;
+    const title = worksById.get(orderState.items[from].id)?.title ?? "作品";
+    orderDispatch({ type: "move", from, to });
+    setOrderAnnouncement(`${title} 已移至第 ${to + 1} 位，共 ${orderState.items.length} 项`);
+  }
+
   function finishDrag(to: number) {
     if (draggingIndex !== null && draggingIndex !== to) {
-      orderDispatch({ type: "move", from: draggingIndex, to });
+      moveOrderItem(draggingIndex, to);
     }
     setDraggingIndex(null);
     setInsertionIndex(null);
@@ -241,9 +286,16 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
 
   const orderSaving = orderState.status === "saving";
   const showreelSaving = showreelState.status === "saving";
-
+  useSaveShortcut(() => {
+    if (document.activeElement?.closest("[data-showreel-settings]")) {
+      void saveShowreel();
+    } else if (reorderMode) {
+      if (isOrderDirty && !orderSaving && !orderConflict) void saveOrder();
+    } else if (isShowreelDirty && !showreelSaving) void saveShowreel();
+  });
   return (
     <div className="space-y-5">
+      {review}
       <AdminPageHeader
         title="WORKS"
         subtitle="作品"
@@ -265,7 +317,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                 aria-hidden="true"
                 className={cn(
                   "size-1.5 rounded-full",
-                  showreel.url.trim() ? "bg-admin-success" : "bg-admin-fg-3",
+                  isShowreelDirty ? "bg-admin-accent" : showreel.url.trim() ? "bg-admin-success" : "bg-admin-fg-3",
                 )}
               />
               <ChevronDown
@@ -276,7 +328,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             <button
               type="button"
               aria-pressed={reorderMode}
-              disabled={works.length < 2}
+              disabled={orderSaving || Boolean(deletingId) || (!reorderMode && works.length === 0)}
               onClick={toggleReorderMode}
               className={cn(
                 adminSecondaryActionClass,
@@ -303,6 +355,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
         {showreelOpen ? (
           <motion.section
             key="showreel-panel"
+            data-showreel-settings
             aria-label="Showreel 设置"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
@@ -354,10 +407,15 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                           allowEmbed
                           size="large"
                           value={showreelState.draft.url}
+                          error={showreelErrors.url}
                           disabled={showreelSaving}
-                          onChange={(url) =>
-                            showreelDispatch({ type: "change", value: { ...showreelState.draft, url } })
-                          }
+                          onChange={(url, source) => {
+                            setPreviewingEmbed(false);
+                            showreelDispatch({
+                              type: "change",
+                              value: { ...showreelState.draft, url, videoType: source === "library" ? "upload" : "url" },
+                            });
+                          }}
                           actions={
                             showreelState.draft.url ? (
                               <Button
@@ -394,6 +452,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                         <MediaField
                           id="showreel-video"
                           label="Showreel 视频文件"
+                          error={showreelErrors.url}
                           kind="video"
                           size="large"
                           value={showreelState.draft.url}
@@ -411,6 +470,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                   <MediaField
                     id="showreel-poster"
                     label="Showreel 封面"
+                    error={showreelErrors.posterUrl}
                     kind="image"
                     value={showreelState.draft.posterUrl}
                     disabled={showreelSaving}
@@ -425,7 +485,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                     <Input
                       id="showreel-duration"
                       value={showreelState.draft.duration}
-                      maxLength={20}
+                      maxLength={settingsLimits.duration}
                       placeholder="01:03"
                       disabled={showreelSaving}
                       onChange={(event) =>
@@ -474,6 +534,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                     size="sm"
                     variant={isShowreelDirty ? "default" : "outline"}
                     disabled={showreelSaving || !isShowreelDirty}
+                    {...saveShortcut}
                     onClick={() => void saveShowreel()}
                   >
                     {showreelSaving ? (
@@ -504,7 +565,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             <div className="admin-surface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs text-admin-fg-2">
               <div className="flex items-center gap-2">
                 <Sparkles aria-hidden="true" className="size-3.5 text-admin-accent" />
-                <span>拖动左侧把手或使用上下箭头调整展示顺序，也可直接切换「精选」开关。</span>
+                <span className="hidden sm:inline">拖动左侧把手，或聚焦把手后按 ↑ ↓ 调整顺序。按 Home / End 移至首尾。</span>
+                <span className="sm:hidden">点击上下箭头调整顺序，或切换精选状态。</span>
               </div>
               <span className="font-admin-mono text-admin-fg-3">共 {orderState.items.length} 项</span>
             </div>
@@ -514,11 +576,12 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                 role="alert"
                 className="rounded-lg border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger"
               >
-                {orderState.error}。你的排序修改仍保留，可以重试保存。
+                {orderState.error}。{orderConflict ? "当前修改仍保留。" : "你的排序修改仍保留，可以重试保存。"}
               </p>
             ) : null}
 
-            <div className={cn("admin-surface rounded-xl p-2", isOrderDirty && "mb-20")}>
+            <p role="status" className="sr-only">{orderAnnouncement}</p>
+            <div className={cn("admin-surface rounded-xl p-2", isOrderDirty && "mb-24")}>
               <ol className="relative space-y-1">
                 {orderState.items.map((item, index) => {
                   const work = worksById.get(item.id);
@@ -530,8 +593,9 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                       key={item.id}
                       layout="position"
                       transition={ADMIN_SPRING_LAYOUT}
-                      onDragEnter={() => setInsertionIndex(index)}
+                      onDragEnter={() => { if (draggingIndex !== null) setInsertionIndex(index); }}
                       onDragOver={(event) => {
+                        if (draggingIndex === null) return;
                         event.preventDefault();
                         event.dataTransfer.dropEffect = "move";
                         setInsertionIndex(index);
@@ -564,6 +628,18 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                           type="button"
                           draggable={!orderSaving}
                           disabled={orderSaving}
+                          aria-keyshortcuts="ArrowUp ArrowDown Home End"
+                          onKeyDown={(event) => {
+                            const dest = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: orderState.items.length - 1 };
+                            if (!(event.key in dest)) return;
+                            event.preventDefault();
+                            moveOrderItem(index, dest[event.key as keyof typeof dest]);
+                            const handle = event.currentTarget;
+                            requestAnimationFrame(() => {
+                              handle.focus({ preventScroll: true });
+                              handle.scrollIntoView({ block: "nearest" });
+                            });
+                          }}
                           onDragStart={(event) => {
                             setDraggingIndex(index);
                             setInsertionIndex(index);
@@ -575,7 +651,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             setInsertionIndex(null);
                           }}
                           aria-label={`拖动 ${title} 调整排序`}
-                          className="hidden size-8 cursor-grab items-center justify-center rounded-md text-admin-fg-3 hover:bg-admin-selected hover:text-admin-fg active:cursor-grabbing disabled:opacity-50 sm:inline-flex"
+                          className="hidden size-9 cursor-grab scroll-my-24 items-center justify-center rounded-md text-admin-fg-3 hover:bg-admin-selected hover:text-admin-fg focus-visible:outline-2 focus-visible:outline-admin-accent active:cursor-grabbing disabled:opacity-50 sm:inline-flex"
                         >
                           <GripVertical className="size-4" />
                         </button>
@@ -621,7 +697,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             size="icon-sm"
                             variant="ghost"
                             disabled={orderSaving || index === 0}
-                            onClick={() => orderDispatch({ type: "move", from: index, to: index - 1 })}
+                            className="size-10 sm:size-9"
+                            onClick={() => moveOrderItem(index, index - 1)}
                             aria-label={`上移 ${title}`}
                           >
                             <ArrowUp />
@@ -631,7 +708,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             size="icon-sm"
                             variant="ghost"
                             disabled={orderSaving || index === orderState.items.length - 1}
-                            onClick={() => orderDispatch({ type: "move", from: index, to: index + 1 })}
+                            className="size-10 sm:size-9"
+                            onClick={() => moveOrderItem(index, index + 1)}
                             aria-label={`下移 ${title}`}
                           >
                             <ArrowDown />
@@ -648,15 +726,16 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
               {isOrderDirty ? (
                 <motion.div
                   key="order-dirty-bar"
+                  data-order-actions
                   initial={{ y: 20, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   exit={{ y: 20, opacity: 0 }}
                   transition={ADMIN_SPRING}
                   className="fixed right-4 bottom-5 left-4 z-40 mx-auto max-w-xl md:left-[calc(var(--admin-sidebar-width)+1.5rem)]"
                 >
-                  <div className="admin-surface flex items-center justify-between gap-4 rounded-xl px-4 py-3 shadow-2xl backdrop-blur-md">
-                    <AdminStatus tone={orderState.status === "error" ? "error" : "dirty"}>
-                      排序有未保存的更改
+                  <div className="admin-surface flex items-center justify-between gap-2 rounded-xl p-2.5 shadow-2xl backdrop-blur-md sm:px-4 sm:py-3">
+                    <AdminStatus tone={orderSaving ? "saving" : orderState.status === "error" ? "error" : "dirty"}>
+                      {orderConflict ? (orderSaving ? "载入中" : "列表有更新") : orderSaving ? "保存中" : orderState.status === "error" ? "保存失败" : "排序未保存"}
                     </AdminStatus>
                     <div className="flex items-center gap-2">
                       <Button
@@ -664,7 +743,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                         size="sm"
                         variant="ghost"
                         disabled={orderSaving}
-                        onClick={() => orderDispatch({ type: "cancel" })}
+                        className="h-10 sm:h-9"
+                        onClick={() => discardOrder(false)}
                       >
                         取消
                       </Button>
@@ -672,10 +752,12 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                         type="button"
                         size="sm"
                         disabled={orderSaving}
+                        className="h-10 sm:h-9"
+                        {...(orderConflict ? {} : saveShortcut)}
                         onClick={() => void saveOrder()}
                       >
-                        <Save aria-hidden="true" />
-                        {orderSaving ? "保存中…" : "保存排序"}
+                        {orderConflict ? <RefreshCw aria-hidden="true" /> : <Save aria-hidden="true" />}
+                        {orderConflict ? (orderSaving ? "载入中…" : "载入最新列表") : orderSaving ? "保存中…" : "保存排序"}
                       </Button>
                     </div>
                   </div>
@@ -775,6 +857,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             exit={{ opacity: 0, height: 0, overflow: "hidden" }}
                             transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
                             data-admin-work-row
+                            aria-busy={isDeleting}
                             className={cn(
                               "group grid min-w-0 grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-admin-raised sm:grid-cols-[7.5rem_minmax(0,1fr)_auto] lg:grid-cols-[8rem_minmax(0,1fr)_5.5rem_6.5rem_auto]",
                               isConfirming && "bg-admin-danger/8 ring-1 ring-admin-danger/30",
@@ -782,12 +865,15 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                           >
                             <button
                               type="button"
+                              disabled={isDeleting}
                               onClick={() => navigate(`/dashboard/works/${work.id}/edit`)}
                               aria-label={`编辑 ${work.title}`}
                               className="row-span-2 block aspect-video w-[6.5rem] overflow-hidden rounded-md bg-admin-raised text-left sm:w-[7.5rem] lg:row-span-1 lg:w-32"
                             >
                               {work.thumbnail ? (
                                 <img
+                                  loading="lazy"
+                                  decoding="async"
                                   src={work.thumbnail}
                                   alt=""
                                   className="size-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
@@ -801,6 +887,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
 
                             <button
                               type="button"
+                              disabled={isDeleting}
                               onClick={() => navigate(`/dashboard/works/${work.id}/edit`)}
                               title={meta ? `${work.title} · ${meta}` : work.title}
                               className="col-start-2 row-start-1 min-w-0 self-end rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto lg:self-center"
@@ -819,8 +906,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             </button>
 
                             <div className="col-start-2 row-start-2 self-start lg:col-auto lg:row-auto lg:self-center">
-                              <AdminStatus tone={work.featured ? "featured" : "ordinary"}>
-                                {work.featured ? "精选" : "普通"}
+                              <AdminStatus tone={isDeleting ? "saving" : work.featured ? "featured" : "ordinary"}>
+                                {isDeleting ? "删除中…" : work.featured ? "精选" : "普通"}
                               </AdminStatus>
                             </div>
 
@@ -832,92 +919,57 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                               {formatAdminDate(work.updatedAt)}
                             </time>
 
-                            <div className="col-start-3 row-span-2 row-start-1 flex items-center justify-end gap-1 lg:col-auto lg:row-span-1 lg:row-auto">
-                              <AnimatePresence mode="wait" initial={false}>
-                                {isConfirming ? (
-                                  <motion.div
-                                    key="confirm"
-                                    initial={{ opacity: 0, scale: 0.94 }}
-                                    animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.94 }}
-                                    transition={ADMIN_MORPH_TRANSITION}
-                                    className="inline-flex items-center gap-1"
+                            <AdminRowActions
+                              confirming={isConfirming}
+                              disabled={Boolean(deletingId)}
+                              label={work.title}
+                              onDelete={() => void deleteWork(work.id)}
+                              onCancel={() => setConfirmDeleteId(null)}
+                            >
+                              <a
+                                href={`/works/${work.id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`预览 ${work.title}`}
+                                title="在新窗口预览"
+                                className={cn(adminIconActionClass, "hidden sm:inline-flex")}
+                              >
+                                <ExternalLink aria-hidden="true" />
+                              </a>
+                              <Menu>
+                                <MenuTrigger
+                                  aria-label={`${work.title} 的更多操作`}
+                                  disabled={isDeleting}
+                                  className={adminIconActionClass}
+                                >
+                                  <MoreHorizontal aria-hidden="true" />
+                                </MenuTrigger>
+                                <MenuContent>
+                                  <MenuItem
+                                    onClick={() => navigate(`/dashboard/works/${work.id}/edit`)}
                                   >
-                                    <button
-                                      type="button"
-                                      disabled={isDeleting}
-                                      aria-label={`确认删除 ${work.title}`}
-                                      onClick={() => void deleteWork(work.id)}
-                                      className="inline-flex h-7 items-center gap-1 rounded-md bg-admin-danger px-2.5 text-xs font-medium text-white transition-[filter,transform] hover:brightness-110 active:scale-[0.97] disabled:opacity-50"
-                                    >
-                                      <Check aria-hidden="true" className="size-3" />
-                                      确认删除
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-label="取消删除"
-                                      onClick={() => setConfirmDeleteId(null)}
-                                      className={adminIconActionClass}
-                                    >
-                                      <X aria-hidden="true" />
-                                    </button>
-                                  </motion.div>
-                                ) : (
-                                  <motion.div
-                                    key="actions"
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    exit={{ opacity: 0 }}
-                                    transition={ADMIN_MORPH_TRANSITION}
-                                    className="flex items-center gap-0.5"
+                                    编辑作品
+                                  </MenuItem>
+                                  <MenuLinkItem
+                                    href={`/works/${work.id}`}
+                                    target="_blank"
+                                    className="sm:hidden"
                                   >
-                                    <a
-                                      href={`/works/${work.id}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      aria-label={`预览 ${work.title}`}
-                                      title="在新窗口预览"
-                                      className={cn(adminIconActionClass, "hidden sm:inline-flex")}
-                                    >
-                                      <ExternalLink aria-hidden="true" />
-                                    </a>
-                                    <Menu>
-                                      <MenuTrigger
-                                        aria-label={`${work.title} 的更多操作`}
-                                        disabled={isDeleting}
-                                        className={adminIconActionClass}
-                                      >
-                                        <MoreHorizontal aria-hidden="true" />
-                                      </MenuTrigger>
-                                      <MenuContent>
-                                        <MenuItem
-                                          onClick={() => navigate(`/dashboard/works/${work.id}/edit`)}
-                                        >
-                                          编辑作品
-                                        </MenuItem>
-                                        <MenuLinkItem
-                                          href={`/works/${work.id}`}
-                                          target="_blank"
-                                          className="sm:hidden"
-                                        >
-                                          <ExternalLink aria-hidden="true" className="size-3.5" />
-                                          在新窗口预览
-                                        </MenuLinkItem>
-                                        <MenuSeparator />
-                                        <MenuItem
-                                          disabled={isDeleting}
-                                          onClick={() => setConfirmDeleteId(work.id)}
-                                          className="text-admin-danger data-[highlighted]:bg-admin-danger/10 data-[highlighted]:text-admin-danger"
-                                        >
-                                          <Trash2 aria-hidden="true" className="size-3.5" />
-                                          {isDeleting ? "删除中…" : "删除作品"}
-                                        </MenuItem>
-                                      </MenuContent>
-                                    </Menu>
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
-                            </div>
+                                    <ExternalLink aria-hidden="true" className="size-3.5" />
+                                    在新窗口预览
+                                  </MenuLinkItem>
+                                  <MenuSeparator />
+                                  <MenuItem
+                                    disabled={Boolean(deletingId)}
+                                    onClick={() => setConfirmDeleteId(work.id)}
+                                    className="text-admin-danger data-[highlighted]:bg-admin-danger/10 data-[highlighted]:text-admin-danger"
+                                  >
+                                    <Trash2 aria-hidden="true" className="size-3.5" />
+                                    {isDeleting ? "删除中…" : "删除作品"}
+                                  </MenuItem>
+                                </MenuContent>
+                              </Menu>
+                            </AdminRowActions>
                           </motion.li>
                         );
                       })}

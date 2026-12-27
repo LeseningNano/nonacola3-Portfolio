@@ -15,28 +15,35 @@ export default function LoginPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError("");
 
-    const result = await signIn("credentials", {
-      username,
-      password,
-      redirect: false,
-    });
-
-    if (result?.error) {
-      setError("用户名或密码错误");
-      setLoading(false);
-    } else {
+    try {
+      const result = await signIn("credentials", {
+        username,
+        password,
+        redirect: false,
+      });
+      if (!result?.ok || result.error) {
+        setError(result?.error === "CredentialsSignin" ? "用户名或密码错误" : "登录服务暂时不可用，请稍后重试。");
+        setLoading(false);
+        return;
+      }
       window.location.assign("/dashboard");
+    } catch {
+      setError("无法连接登录服务，请检查网络后重试。");
+      setLoading(false);
     }
   }
 
   return (
-    <main data-admin-theme className="grid min-h-screen place-items-center bg-admin-canvas px-4 text-admin-fg">
+    <main data-admin-theme="dark" className="grid min-h-dvh place-items-center bg-admin-canvas px-4 py-6 text-admin-fg">
       <form
         onSubmit={handleSubmit}
         aria-labelledby="login-title"
+        aria-busy={loading}
+        onChange={() => { if (error) setError(""); }}
         className="w-full max-w-[22.5rem] space-y-4 rounded-[var(--ui-panel-radius)] border border-admin-line bg-admin-panel p-6"
       >
         <div className="space-y-1.5 pb-2">
@@ -48,6 +55,10 @@ export default function LoginPage() {
           <Input
             id="username"
             autoFocus
+            required
+            readOnly={loading}
+            autoCapitalize="none"
+            spellCheck={false}
             autoComplete="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -59,6 +70,8 @@ export default function LoginPage() {
           <Input
             id="password"
             type="password"
+            required
+            readOnly={loading}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

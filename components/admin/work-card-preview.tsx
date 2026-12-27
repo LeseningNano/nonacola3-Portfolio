@@ -38,33 +38,33 @@ export function WorkCardPreview({ value }: { value: WorkFormState }) {
         </div>
       </div>
 
-      <div className="min-w-0 rounded-md bg-admin-canvas p-3 sm:p-4">
+      <div className="min-w-0 rounded-md bg-[#0a0a0a] p-3 text-white sm:p-4">
         <article
-          className={`mx-auto min-w-0 space-y-5 transition-[max-width] ${viewport === "mobile" ? "max-w-sm" : "max-w-3xl"}`}
+          className={`mx-auto min-w-0 space-y-4 [overflow-wrap:anywhere] motion-safe:transition-[max-width] ${viewport === "mobile" ? "max-w-[min(85%,20rem)]" : "max-w-3xl"}`}
         >
-          <div className="relative aspect-video overflow-hidden bg-admin-raised">
+          <div className="relative aspect-video overflow-hidden bg-white/[0.06]">
             {value.thumbnail ? (
               // Preview accepts arbitrary Blob URLs selected by administrators.
               // eslint-disable-next-line @next/next/no-img-element
               <img src={value.thumbnail} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full items-center justify-center text-admin-fg-3">
+              <div className="flex h-full items-center justify-center text-white/55">
                 <Play className="h-10 w-10" aria-hidden="true" />
                 <span className="sr-only">没有缩略图</span>
               </div>
             )}
           </div>
           <div>
-            <h3 className="break-words text-2xl text-white">{value.title.trim() || "未命名作品"}</h3>
-            <p className="mt-1 break-words text-sm text-admin-fg-3">{value.category.trim() || "未分类"}</p>
+            <h3 className={`break-words text-white ${viewport === "mobile" ? "text-xl" : "text-2xl"}`}>{value.title.trim() || "未命名作品"}</h3>
+            <p className="mt-1 break-words text-sm text-white/65">{value.category.trim() || "未分类"}</p>
             {role || tools ? (
               <dl className="mt-5 space-y-2 text-sm">
                 {role ? <Metadata label="Role" value={role} /> : null}
                 {tools ? <Metadata label="Tools" value={tools} /> : null}
               </dl>
             ) : null}
-            {summary ? <p className="mt-5 break-words text-sm leading-6 text-admin-fg-3">{summary}</p> : null}
-            <p className="mt-5 text-sm text-admin-fg-2">View Case Study →</p>
+            {summary ? <p className="mt-5 break-words text-sm leading-6 text-white/65">{summary}</p> : null}
+            <p className="mt-5 text-sm text-white/85">View Case Study →</p>
           </div>
         </article>
       </div>
@@ -75,8 +75,8 @@ export function WorkCardPreview({ value }: { value: WorkFormState }) {
 function Metadata({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid min-w-0 grid-cols-[4rem_minmax(0,1fr)] gap-4">
-      <dt className="text-admin-fg-3">{label}</dt>
-      <dd className="min-w-0 break-words text-admin-fg-2">{value}</dd>
+      <dt className="text-white/55">{label}</dt>
+      <dd className="min-w-0 break-words text-white/85">{value}</dd>
     </div>
   );
 }

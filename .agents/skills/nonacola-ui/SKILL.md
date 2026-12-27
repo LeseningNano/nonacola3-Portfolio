@@ -22,6 +22,10 @@ npm run dev -- --hostname 127.0.0.1 --port 3216 --webpack
 npm run ui:review -- / /works /news
 npm run ui:review -- /login
 npm run ui:review -- --admin /dashboard/works /dashboard/news
+# 编辑器、排序、路由守卫或媒体选择发生变化时，运行后台交互回归
+npm run ui:flows
 ```
 
 后台检查仅在确认端口对应本项目且允许登录时用 `--admin`，通过普通登录表单使用本地 ADMIN_USERNAME、ADMIN_PASSWORD。无凭据时只测公开页面并报告。禁止绕过鉴权、写入线上数据或运行带迁移的 `npm run build`。检查产物位于 `.ui-review/<时间>/`，报告中的 review 是人工核查线索。脚本非零退出时先查 failures。空白页、内容截断、视觉层级和留白必须结合截图判断。
+
+`ui:flows` 使用同一登录流程。登录后浏览器拦截写入请求，模拟保存失败、重试、发布、排序、跨标签页冲突合并和媒体预览恢复。检查首页时，截图脚本还会让视频先加载、脚本后执行，并核对进度条和截帧按钮。保留写入拦截和仅限本机的检查。交互回归与三档截图都要运行。

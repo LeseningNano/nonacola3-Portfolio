@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { confirmAdminWrite, updatePostVisibility } from "@/lib/admin-client";
+import { settingsLimits } from "@/lib/editor-validation";
+
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertTriangle,
-  Check,
   ChevronDown,
   ExternalLink,
   Eye,
@@ -20,7 +22,6 @@ import {
   SearchX,
   Trash2,
   Undo2,
-  X,
 } from "lucide-react";
 import {
   adminIconActionClass,
@@ -34,24 +35,25 @@ import {
   ADMIN_SPRING,
   ADMIN_SPRING_LAYOUT,
 } from "@/components/admin/admin-motion";
+import { useSettingEditor } from "@/components/admin/setting-editor";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminRowActions, useDeleteConfirmation } from "@/components/admin/admin-row-actions";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminStatus } from "@/components/admin/admin-status";
 import { AdminToolbar } from "@/components/admin/admin-toolbar";
-import { useAdminWorkbench } from "@/components/admin/admin-workbench-context";
+import { useAdminWorkbench, useWorkspaceState } from "@/components/admin/admin-workbench-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/toast";
 import { formatAdminDate } from "@/lib/admin-navigation";
-import { filterAdminPosts, getPostKind, type NewsFilter } from "@/lib/admin-news";
+import { filterAdminPosts, getAdminPostPreview, getPostKind, type NewsFilter } from "@/lib/admin-news";
 import {
-  createSaveableSettingState,
-  isSaveableSettingDirty,
-  reduceSaveableSettingState,
+  validateNoticeDraft,
 } from "@/lib/admin-settings";
-import type { SiteNoticeValue } from "@/lib/site-notice";
+import { resolveSiteNotice, type SiteNoticeValue } from "@/lib/site-notice";
+import { FieldError, fieldFeedback, focusEditorField, saveShortcut, useSaveShortcut } from "@/components/admin/editor-feedback";
 import { cn } from "@/lib/utils";
 import type { PostItem } from "@/lib/types";
 
@@ -69,20 +71,22 @@ export function NewsWorkspace() {
   } = useAdminWorkbench();
   const { error: toastError, success: toastSuccess } = useToast();
 
-  const [filter, setFilter] = useState<NewsFilter>("all");
-  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useWorkspaceState<NewsFilter>("news:filter", "all");
+  const [query, setQuery] = useWorkspaceState("news:query", "");
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useDeleteConfirmation();
 
   // Pinned Site Notice state (lives right inside News!)
-  const [noticeOpen, setNoticeOpen] = useState(false);
-  const [noticeState, noticeDispatch] = useReducer(
-    reduceSaveableSettingState<SiteNoticeValue>,
-    notice,
-    createSaveableSettingState,
-  );
-  const isNoticeDirty = isSaveableSettingDirty(noticeState);
+  const [noticeOpen, setNoticeOpen] = useWorkspaceState("news:noticeOpen", false);
+  const { state: noticeState, dispatch: noticeDispatch, dirty: isNoticeDirty, save, review } = useSettingEditor({
+    initial: notice, commit: setNotice, endpoint: "/api/notice", method: "PUT", operation: "notice",
+  });
   const noticeSaving = noticeState.status === "saving";
+  const [noticeSubmitted, setNoticeSubmitted] = useState(false);
+  const noticeErrors = noticeSubmitted ? validateNoticeDraft(noticeState.draft) : {};
+  useSaveShortcut(() => {
+    if (isNoticeDirty && !noticeSaving) void saveNotice();
+  });
 
   const visiblePosts = useMemo(
     () => filterAdminPosts(posts, filter, query),
@@ -96,37 +100,22 @@ export function NewsWorkspace() {
     return () => setViewDirty(false);
   }, [isNoticeDirty, setViewDirty]);
 
-  useEffect(() => {
-    if (!confirmDeleteId) return;
-    const timer = window.setTimeout(() => setConfirmDeleteId(null), 5000);
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setConfirmDeleteId(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [confirmDeleteId]);
-
   async function saveNotice(overrideDraft?: SiteNoticeValue) {
-    const nextDraft = overrideDraft ?? noticeState.draft;
-    noticeDispatch({ type: "save-start" });
-    try {
-      const response = await fetch("/api/notice", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(nextDraft),
-      });
-      const payload = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) throw new Error(payload.error ?? "保存公告失败");
-      noticeDispatch({ type: "save-success" });
-      setNotice(nextDraft);
-      toastSuccess(nextDraft.enabled ? "首页公告已保存并开启" : "首页公告已保存");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "保存公告失败";
-      noticeDispatch({ type: "save-error", message });
-      toastError(message);
+    if (noticeSaving) return;
+    const draft = overrideDraft ?? noticeState.draft;
+    const invalid = validateNoticeDraft(draft);
+    if (invalid.text || invalid.href) {
+      setNoticeSubmitted(true);
+      setNoticeOpen(true);
+      focusEditorField(invalid.text ? "notice-text" : "notice-href");
+      return;
+    }
+    const nextDraft = resolveSiteNotice(draft);
+    if (await save(nextDraft)) {
+      setNoticeSubmitted(false);
+      toastSuccess(nextDraft.enabled ? "首页公告已保存并开启" : "首页公告已保存", "notice");
+    } else {
+      setNoticeOpen(true);
     }
   }
 
@@ -134,25 +123,12 @@ export function NewsWorkspace() {
     if (pendingId) return;
     const nextPublished = !post.published;
     setPendingId(post.id);
-    // Optimistic update
-    upsertPost({ ...post, published: nextPublished });
     try {
-      const response = await fetch(`/api/posts/${post.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: post.title,
-          body: post.body,
-          tag: post.tag,
-          published: nextPublished,
-        }),
-      });
-      if (!response.ok) throw new Error(await getResponseError(response));
-      toastSuccess(nextPublished ? "已发布" : "已转为草稿");
+      const saved = await updatePostVisibility(post.id, nextPublished);
+      upsertPost(saved);
+      toastSuccess(nextPublished ? "已发布" : "已转为草稿", "post-visibility:" + post.id);
     } catch (error) {
-      // Rollback
-      upsertPost(post);
-      toastError(error instanceof Error ? error.message : fallbackError);
+      toastError(error instanceof Error ? error.message : fallbackError, "post-visibility:" + post.id);
     } finally {
       setPendingId(null);
     }
@@ -162,14 +138,13 @@ export function NewsWorkspace() {
     if (pendingId) return;
     setConfirmDeleteId(null);
     setPendingId(post.id);
-    removePost(post.id);
     try {
       const response = await fetch(`/api/posts/${post.id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(await getResponseError(response));
-      toastSuccess("内容已删除");
+      await confirmAdminWrite(response, "删除失败，请稍后重试。");
+      removePost(post.id);
+      toastSuccess("内容已删除", "post-delete:" + post.id);
     } catch (error) {
-      upsertPost(post);
-      toastError(error instanceof Error ? error.message : fallbackError);
+      toastError(error instanceof Error ? error.message : fallbackError, "post-delete:" + post.id);
     } finally {
       setPendingId(null);
     }
@@ -177,6 +152,7 @@ export function NewsWorkspace() {
 
   return (
     <div className="space-y-5">
+      {review}
       <AdminPageHeader
         title="NEWS"
         subtitle="动态与公告"
@@ -221,11 +197,13 @@ export function NewsWorkspace() {
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
-            <AdminStatus tone={noticeState.draft.enabled ? "published" : "draft"}>
-              {noticeState.draft.enabled ? "已开启" : "已关闭"}
-            </AdminStatus>
+            {noticeSaving ? <AdminStatus tone="saving">保存中</AdminStatus>
+              : noticeState.status === "error" ? <AdminStatus tone="error">保存失败</AdminStatus>
+              : isNoticeDirty ? <AdminStatus tone="dirty">待保存</AdminStatus>
+              : <AdminStatus tone={noticeState.saved.enabled ? "published" : "draft"}>
+                {noticeState.saved.enabled ? "已开启" : "已关闭"}
+              </AdminStatus>}
             <Switch
-              className="data-[size=default]:h-6 data-[size=default]:w-10 px-1 after:inset-x-0 after:-inset-y-2.5"
               checked={noticeState.draft.enabled}
               disabled={noticeSaving}
               aria-label="启用首页公告"
@@ -270,8 +248,9 @@ export function NewsWorkspace() {
                     </label>
                     <Input
                       id="notice-text"
+                      {...fieldFeedback("notice-text", noticeErrors.text)}
                       value={noticeState.draft.text}
-                      maxLength={200}
+                      maxLength={settingsLimits.notice}
                       disabled={noticeSaving}
                       placeholder="例如：新作品《XXX》已上线，欢迎点击观看"
                       onChange={(event) =>
@@ -281,6 +260,7 @@ export function NewsWorkspace() {
                         })
                       }
                     />
+                    <FieldError id="notice-text" message={noticeErrors.text} />
                   </div>
                   <div className="space-y-1.5">
                     <label htmlFor="notice-href" className="text-xs text-admin-fg-2">
@@ -288,8 +268,9 @@ export function NewsWorkspace() {
                     </label>
                     <Input
                       id="notice-href"
+                      {...fieldFeedback("notice-href", noticeErrors.href)}
                       value={noticeState.draft.href}
-                      maxLength={500}
+                      maxLength={settingsLimits.noticeHref}
                       disabled={noticeSaving}
                       placeholder="/works/...、/news/... 或 https://...；留空为纯文本"
                       onChange={(event) =>
@@ -299,6 +280,7 @@ export function NewsWorkspace() {
                         })
                       }
                     />
+                    <FieldError id="notice-href" message={noticeErrors.href} />
                   </div>
                 </div>
 
@@ -351,6 +333,7 @@ export function NewsWorkspace() {
                       size="sm"
                       variant={isNoticeDirty ? "default" : "outline"}
                       disabled={noticeSaving || !isNoticeDirty}
+                      {...saveShortcut}
                       onClick={() => void saveNotice()}
                     >
                       {noticeSaving ? (
@@ -446,14 +429,13 @@ export function NewsWorkspace() {
                   const isPending = pendingId === post.id;
                   const isConfirming = confirmDeleteId === post.id;
                   const TypeIcon = kind === "article" ? FileText : MessageCircle;
-                  const content =
-                    kind === "article"
-                      ? post.title?.trim() || "未命名文章"
-                      : post.body;
+                  const preview = getAdminPostPreview(post, query);
+                  const content = kind === "article" ? post.title?.trim() || "未命名文章" : preview;
 
                   return (
                     <motion.li
                       key={post.id}
+                      aria-busy={isPending}
                       layout="position"
                       initial={false}
                       animate={{ opacity: 1 }}
@@ -471,6 +453,7 @@ export function NewsWorkspace() {
 
                       <button
                         type="button"
+                        disabled={isPending}
                         onClick={() => navigate(`/dashboard/news/${post.id}/edit`)}
                         aria-label={`编辑 ${content}`}
                         title={content}
@@ -479,9 +462,9 @@ export function NewsWorkspace() {
                         <span className="line-clamp-2 text-sm font-medium wrap-anywhere text-admin-fg sm:block sm:truncate">
                           {content}
                         </span>
-                        {kind === "article" ? (
+                        {kind === "article" && preview ? (
                           <span className="mt-0.5 block truncate text-xs text-admin-fg-3">
-                            {post.body}
+                            {preview}
                           </span>
                         ) : null}
                       </button>
@@ -497,8 +480,8 @@ export function NewsWorkspace() {
                       </span>
 
                       <div className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 lg:col-auto lg:row-auto">
-                        <AdminStatus tone={post.published ? "published" : "draft"}>
-                          {post.published ? "已发布" : "草稿"}
+                        <AdminStatus tone={isPending ? "saving" : post.published ? "published" : "draft"}>
+                          {isPending ? "处理中…" : post.published ? "已发布" : "草稿"}
                         </AdminStatus>
                         <time
                           className="shrink-0 font-admin-mono text-xs text-admin-fg-3 tabular-nums lg:hidden"
@@ -520,97 +503,62 @@ export function NewsWorkspace() {
                         {formatAdminDate(post.createdAt)}
                       </time>
 
-                      <div className="col-start-3 row-span-2 row-start-1 flex items-center justify-end gap-1 lg:col-auto lg:row-span-1 lg:row-auto">
-                        <AnimatePresence mode="wait" initial={false}>
-                          {isConfirming ? (
-                            <motion.div
-                              key="confirm"
-                              initial={{ opacity: 0, scale: 0.94 }}
-                              animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, scale: 0.94 }}
-                              transition={ADMIN_MORPH_TRANSITION}
-                              className="inline-flex items-center gap-1"
+                      <AdminRowActions
+                        confirming={isConfirming}
+                        disabled={Boolean(pendingId)}
+                        label={content}
+                        onDelete={() => void deletePost(post)}
+                        onCancel={() => setConfirmDeleteId(null)}
+                      >
+                        {post.published ? (
+                          <a
+                            href={kind === "article" ? `/news/${post.id}` : "/news"}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`预览 ${content}`}
+                            title="在新窗口预览"
+                            className={adminIconActionClass}
+                          >
+                            <ExternalLink aria-hidden="true" />
+                          </a>
+                        ) : null}
+                        <Menu>
+                          <MenuTrigger
+                            aria-label={`${content} 的更多操作`}
+                            disabled={isPending}
+                            className={adminIconActionClass}
+                          >
+                            <MoreHorizontal aria-hidden="true" />
+                          </MenuTrigger>
+                          <MenuContent>
+                            <MenuItem
+                              onClick={() => navigate(`/dashboard/news/${post.id}/edit`)}
                             >
-                              <button
-                                type="button"
-                                disabled={isPending}
-                                aria-label={`确认删除 ${content}`}
-                                onClick={() => void deletePost(post)}
-                                className="inline-flex h-7 items-center gap-1 rounded-md bg-admin-danger px-2.5 text-xs font-medium text-white transition-[filter,transform] hover:brightness-110 active:scale-[0.97] disabled:opacity-50"
-                              >
-                                <Check aria-hidden="true" className="size-3" />
-                                确认删除
-                              </button>
-                              <button
-                                type="button"
-                                aria-label="取消删除"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className={adminIconActionClass}
-                              >
-                                <X aria-hidden="true" />
-                              </button>
-                            </motion.div>
-                          ) : (
-                            <motion.div
-                              key="actions"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1 }}
-                              exit={{ opacity: 0 }}
-                              transition={ADMIN_MORPH_TRANSITION}
-                              className="flex items-center gap-0.5"
+                              编辑内容
+                            </MenuItem>
+                            <MenuItem
+                              disabled={Boolean(pendingId)}
+                              onClick={() => void togglePublished(post)}
                             >
                               {post.published ? (
-                                <a
-                                  href={kind === "article" ? `/news/${post.id}` : "/news"}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  aria-label={`预览 ${content}`}
-                                  title="在新窗口预览"
-                                  className={adminIconActionClass}
-                                >
-                                  <ExternalLink aria-hidden="true" />
-                                </a>
-                              ) : null}
-                              <Menu>
-                                <MenuTrigger
-                                  aria-label={`${content} 的更多操作`}
-                                  disabled={isPending}
-                                  className={adminIconActionClass}
-                                >
-                                  <MoreHorizontal aria-hidden="true" />
-                                </MenuTrigger>
-                                <MenuContent>
-                                  <MenuItem
-                                    onClick={() => navigate(`/dashboard/news/${post.id}/edit`)}
-                                  >
-                                    编辑内容
-                                  </MenuItem>
-                                  <MenuItem
-                                    disabled={isPending}
-                                    onClick={() => void togglePublished(post)}
-                                  >
-                                    {post.published ? (
-                                      <EyeOff aria-hidden="true" className="size-3.5" />
-                                    ) : (
-                                      <Eye aria-hidden="true" className="size-3.5" />
-                                    )}
-                                    {post.published ? "转为草稿" : "立即发布"}
-                                  </MenuItem>
-                                  <MenuSeparator />
-                                  <MenuItem
-                                    disabled={isPending}
-                                    onClick={() => setConfirmDeleteId(post.id)}
-                                    className="text-admin-danger data-[highlighted]:bg-admin-danger/10 data-[highlighted]:text-admin-danger"
-                                  >
-                                    <Trash2 aria-hidden="true" className="size-3.5" />
-                                    删除内容
-                                  </MenuItem>
-                                </MenuContent>
-                              </Menu>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
+                                <EyeOff aria-hidden="true" className="size-3.5" />
+                              ) : (
+                                <Eye aria-hidden="true" className="size-3.5" />
+                              )}
+                              {post.published ? "转为草稿" : "立即发布"}
+                            </MenuItem>
+                            <MenuSeparator />
+                            <MenuItem
+                              disabled={Boolean(pendingId)}
+                              onClick={() => setConfirmDeleteId(post.id)}
+                              className="text-admin-danger data-[highlighted]:bg-admin-danger/10 data-[highlighted]:text-admin-danger"
+                            >
+                              <Trash2 aria-hidden="true" className="size-3.5" />
+                              删除内容
+                            </MenuItem>
+                          </MenuContent>
+                        </Menu>
+                      </AdminRowActions>
                     </motion.li>
                   );
                 })}
@@ -621,13 +569,4 @@ export function NewsWorkspace() {
       )}
     </div>
   );
-}
-
-async function getResponseError(response: Response): Promise<string> {
-  try {
-    const payload = (await response.json()) as { error?: unknown };
-    return typeof payload.error === "string" && payload.error ? payload.error : fallbackError;
-  } catch {
-    return fallbackError;
-  }
 }

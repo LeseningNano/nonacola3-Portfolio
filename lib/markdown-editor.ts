@@ -24,8 +24,14 @@ let placeholderCount = 0;
 export function createUploadPlaceholder(fileName: string) {
   placeholderCount += 1;
   const token = `uploading:${Date.now().toString(36)}-${placeholderCount}`;
-  const label = fileName.replace(/[[\]]/g, "");
+  const label = fileName.replace(/[[\]\r\n]/g, "");
   return { token, markdown: `![上传中：${label}…](${token})` };
+}
+
+// The public Markdown sanitizer strips the temporary uploading: scheme. Show a
+// text placeholder in the editor instead of requesting an empty image URL.
+export function previewMarkdown(value: string) {
+  return value.replace(/!\[[^\]]*\]\(uploading:[a-z0-9]+-\d+\)/gi, "「图片上传中…」");
 }
 
 // replacement 为 null 表示上传失败：连同占位后面的空行一起移除

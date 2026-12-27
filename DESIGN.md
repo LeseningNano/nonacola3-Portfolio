@@ -41,6 +41,7 @@
 | canvas / panel / raised | #09090b / #111114 / #18181c | #f4f4f6 / #ffffff / #f0f0f3 |
 | fg / fg-2 / fg-3 | #f4f4f5 / #a1a1aa / #90909b | #111114 / #52525b / #686873 |
 | accent / accent-fg | #ff5a1f / #09090b | #ea4c14 / #09090b |
+| danger / danger-fg | #f43f5e / #09090b | #c11640 / #ffffff |
 | line / line-strong | #232329 / #32323b | #e4e4e8 / #d1d1d8 |
 
 主操作仅用一对强调色。正文链接用 `accent-text`。已保存、错误等用状态文字和图标共同说明。检查默认、悬停、按下、焦点、禁用、加载、错误。键盘焦点至少 2px 且不被裁切。普通文字达到 [4.5∶1，大字 3∶1](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html)。检查 [24px 目标及间距例外](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)。

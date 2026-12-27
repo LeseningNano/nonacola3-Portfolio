@@ -1,3 +1,24 @@
+import type { MediaFile, MediaReference } from "@/lib/admin-media";
+import { sanitizeUploadKey } from "@/lib/r2-url";
+
+export function isFrameKey(key: string): boolean {
+  return key.startsWith("uploads/") && sanitizeUploadKey(key) === key && /\.(mp4|webm)$/i.test(key);
+}
+
+// Capture can be requested as soon as the video is ready, before inventory loads.
+export function resolveFrameKey(
+  videoUrl: string,
+  libraryBase: string | null,
+  files?: readonly Pick<MediaFile, "url" | "pathname">[],
+): string | undefined {
+  if (libraryBase && videoUrl.startsWith(libraryBase + "/")) {
+    const key = videoUrl.slice(libraryBase.length + 1).split(/[?#]/, 1)[0];
+    if (isFrameKey(key)) return key;
+  }
+  const match = files?.find((file) => file.url === videoUrl);
+  return match && isFrameKey(match.pathname) ? match.pathname : undefined;
+}
+
 export type MediaSourceKind = "empty" | "library-image" | "library-video" | "library-file" | "bilibili" | "youtube" | "local" | "external";
 export type MediaSource = { kind: MediaSourceKind; name: string; detail: string };
 
@@ -25,6 +46,18 @@ function lastSegment(pathname: string): string {
   } catch {
     return segment;
   }
+}
+
+export function mediaFileName(pathname: string) {
+  const name = lastSegment(pathname);
+  return name.replace(/^work-(?:image|video)-\d{13}-/i, "") || name;
+}
+
+export function mediaReferenceHref({ kind, id }: Pick<MediaReference, "kind" | "id">): string {
+  if (kind === "hero" || kind === "hero-poster") return "/dashboard/home";
+  if (kind === "showreel" || kind === "showreel-poster") return "/dashboard/works";
+  const section = kind === "post-body" ? "news" : "works";
+  return `/dashboard/${section}/${encodeURIComponent(id)}/edit`;
 }
 
 // 把媒体地址转成界面可读的名称，替代直接展示原始 URL

@@ -1,9 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { describeMediaSource } from "../lib/admin-media-source";
+import { describeMediaSource, mediaFileName, mediaReferenceHref } from "../lib/admin-media-source";
 import { formatMediaDuration } from "../components/admin/media-field";
 
 const blob = "https://kq4mwotlyfyzycmp.public.blob.vercel-storage.com/uploads";
+
+test("library cards shorten generated paths and keep human file names intact", () => {
+  assert.equal(mediaFileName("uploads/work-image-1760000000000-cover.webp"), "cover.webp");
+  assert.equal(mediaFileName("uploads/work-video-mix.mp4"), "work-video-mix.mp4");
+  assert.equal(mediaFileName("uploads/%E5%B0%81%E9%9D%A2.png"), "封面.png");
+});
+
+test("media references open the correct dashboard section and encode IDs", () => {
+  assert.equal(mediaReferenceHref({ kind: "hero-poster", id: "singleton" }), "/dashboard/home");
+  assert.equal(mediaReferenceHref({ kind: "showreel", id: "singleton" }), "/dashboard/works");
+  assert.equal(mediaReferenceHref({ kind: "work-body", id: "a b" }), "/dashboard/works/a%20b/edit");
+  assert.equal(mediaReferenceHref({ kind: "post-body", id: "x?query" }), "/dashboard/news/x%3Fquery/edit");
+});
 
 test("empty and whitespace values are unset", () => {
   assert.deepEqual(describeMediaSource(""), { kind: "empty", name: "未设置", detail: "" });

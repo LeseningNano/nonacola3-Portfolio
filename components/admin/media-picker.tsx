@@ -1,9 +1,9 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- Blob media is user-managed and may use arbitrary public hosts. */
-
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
-import { Loader2, Sparkles, Upload, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { Loader2, RefreshCw, Sparkles, Upload, X } from "lucide-react";
+import { AdminSearch } from "@/components/admin/admin-search";
+import { MediaThumbnail } from "@/components/admin/media-thumbnail";
 import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { MediaFile } from "@/lib/admin-media";
+import { mediaFileName } from "@/lib/admin-media-source";
 import {
   buildCompressionSummary,
   compressVideoFile,
@@ -79,8 +80,10 @@ function matchesAcceptedType(file: BlobFile, acceptedTypes?: string) {
   });
 }
 
-export function filterMediaPickerFiles(files: BlobFile[], kind: MediaKind, acceptedTypes?: string) {
-  return files.filter((file) => matchesKind(file, kind) && matchesAcceptedType(file, acceptedTypes));
+export function filterMediaPickerFiles(files: BlobFile[], kind: MediaKind, acceptedTypes?: string, query = "") {
+  const term = query.trim().toLowerCase();
+  return files.filter((file) => matchesKind(file, kind) && matchesAcceptedType(file, acceptedTypes)
+    && (!term || file.pathname.toLowerCase().includes(term) || mediaFileName(file.pathname).toLowerCase().includes(term)));
 }
 
 function defaultAccept(kind: MediaKind, accept?: string) {
@@ -232,10 +235,11 @@ export function useMediaUpload({ kind, label, accept, videoPreset, onUploaded }:
   const cancelUpload = useCallback(() => {
     abortRef.current?.abort();
   }, []);
+  useEffect(() => cancelUpload, [cancelUpload]);
 
   async function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file || abortRef.current) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setUploading(true);
@@ -258,7 +262,11 @@ export function useMediaUpload({ kind, label, accept, videoPreset, onUploaded }:
           setTransfer({ loaded, total });
         },
       });
-      void workbench?.refreshMediaInventory({ silent: true });
+      if (controller.signal.aborted) return;
+      // The library owns its refresh and writes that single result to the shared cache.
+      if (workbench && workbench.route.section !== "media") {
+        void workbench.refreshMediaInventory({ silent: true });
+      }
       onUploaded(url, { compressionSummary });
     } catch (uploadError) {
       if (controller.signal.aborted) {
@@ -348,9 +356,22 @@ export function MediaPickerDialog({
   onSelect,
 }: MediaPickerDialogProps) {
   const { success: toastSuccess } = useToast();
-  const [files, setFiles] = useState<BlobFile[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const workbench = useOptionalAdminWorkbench();
+  const searchId = useId();
+  const [query, setQuery] = useState("");
+  const [localFiles, setLocalFiles] = useState<BlobFile[] | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [localLoading, setLocalLoading] = useState(false);
+  const localRequest = useRef<AbortController | null>(null);
+  const refresh = workbench?.refreshMediaInventory;
+  const inventory = workbench ? workbench.mediaInventory?.files : localFiles;
+  const loadError = workbench ? workbench.mediaError : localError;
+  const refreshing = workbench ? workbench.mediaRefreshing : localLoading;
+  const loading = !inventory && !loadError;
+  const files = useMemo(
+    () => open && inventory ? filterMediaPickerFiles(inventory, kind, accept, query) : [],
+    [accept, inventory, kind, open, query],
+  );
   const [videoPreset, setVideoPreset] = useState<VideoCompressionPreset>(defaultVideoPreset);
   const kindLabel = kind === "image" ? "图片" : "视频";
   const upload = useMediaUpload({
@@ -359,6 +380,7 @@ export function MediaPickerDialog({
     videoPreset: kind === "video" ? videoPreset : undefined,
     label: `上传${kindLabel}`,
     onUploaded: (url, meta) => {
+      setQuery("");
       if (meta?.compressionSummary) {
         toastSuccess(`视频上传完成 · ${meta.compressionSummary}`);
       }
@@ -367,28 +389,37 @@ export function MediaPickerDialog({
   });
 
   const loadFiles = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+    if (refresh) return refresh({ reusePending: true });
+    localRequest.current?.abort();
+    const controller = new AbortController();
+    localRequest.current = controller;
+    setLocalLoading(true);
+    setLocalError(null);
     try {
-      const response = await fetch("/api/blob-usage");
+      const response = await fetch("/api/blob-usage", { signal: controller.signal });
       if (!response.ok) throw new Error("无法加载媒体文件");
       const data = (await response.json()) as { files?: BlobFile[] };
-      setFiles(filterMediaPickerFiles(data.files ?? [], kind, accept));
+      if (!Array.isArray(data.files)) throw new Error("媒体库返回了无效数据");
+      if (!controller.signal.aborted) setLocalFiles(data.files);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "无法加载媒体文件");
+      if (!controller.signal.aborted) setLocalError(error instanceof Error ? error.message : "无法加载媒体文件");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLocalLoading(false);
     }
-  }, [accept, kind]);
+  }, [refresh]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || inventory) return;
     const timer = window.setTimeout(() => void loadFiles(), 0);
-    return () => window.clearTimeout(timer);
-  }, [loadFiles, open]);
+    return () => {
+      window.clearTimeout(timer);
+      localRequest.current?.abort();
+    };
+  }, [inventory, loadFiles, open]);
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen && upload.uploading) return;
+    if (!nextOpen) setQuery("");
     onOpenChange(nextOpen);
   }
 
@@ -400,7 +431,7 @@ export function MediaPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-3xl rounded-lg bg-admin-panel ring-admin-line sm:max-w-3xl">
+      <DialogContent showCloseButton={!upload.uploading} className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-xl bg-admin-panel ring-admin-line sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>选择{kindLabel}</DialogTitle>
           <DialogDescription>从媒体库选择，或上传新文件。</DialogDescription>
@@ -483,18 +514,27 @@ export function MediaPickerDialog({
         </div>
         {upload.error ? <p role="alert" className="text-xs text-admin-danger">{upload.error}</p> : null}
 
-        <div className="max-h-[52vh] overflow-y-auto pr-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <AdminSearch id={searchId} label="搜索媒体文件" placeholder={`搜索${kindLabel}文件名`} value={query} onChange={setQuery} resultCount={files.length} />
+          </div>
+          <Button type="button" variant="outline" size="icon" className="size-10 sm:size-9" aria-label="刷新媒体列表" title="刷新媒体列表" disabled={refreshing || upload.uploading} onClick={() => void loadFiles()}>
+            <RefreshCw aria-hidden="true" className={refreshing ? "motion-safe:animate-spin" : ""} />
+          </Button>
+        </div>
+        {loadError && inventory ? <p role="alert" className="text-xs text-admin-danger">刷新失败，已保留上次加载的文件。{loadError}</p> : null}
+        <div className="max-h-[50dvh] min-h-32 overflow-y-auto overscroll-contain p-0.5">
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-admin-fg-2">
               <Loader2 className="animate-spin" aria-hidden="true" /> 正在加载媒体库…
             </div>
-          ) : loadError ? (
+          ) : loadError && !inventory ? (
             <div className="space-y-3 py-8 text-center">
               <p role="alert" className="text-sm text-admin-danger">{loadError}</p>
               <Button type="button" variant="outline" size="sm" onClick={() => void loadFiles()}>重试</Button>
             </div>
           ) : files.length === 0 ? (
-            <p className="py-12 text-center text-sm text-admin-fg-3">没有可用的{kindLabel}。</p>
+            <p className="py-12 text-center text-sm text-admin-fg-3">{query.trim() ? "没有匹配的文件，请尝试其他关键词。" : `没有可用的${kindLabel}。`}</p>
           ) : (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {files.map((file) => {
@@ -504,20 +544,19 @@ export function MediaPickerDialog({
                     key={file.url}
                     type="button"
                     disabled={upload.uploading}
+                    aria-label={`选择 ${file.pathname}`}
                     aria-current={current ? "true" : undefined}
-                    onClick={() => onSelect(file.url)}
+                    onClick={() => { setQuery(""); onSelect(file.url); }}
                     className={cn(
                       "min-w-0 overflow-hidden rounded-sm bg-admin-raised text-left outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-admin-accent",
                       current ? "ring-2 ring-admin-accent" : "ring-1 ring-transparent hover:ring-admin-line-strong",
                     )}
                   >
                     <span className="relative block aspect-video bg-admin-canvas">
-                      {kind === "image"
-                        ? <img src={file.url} alt="" className="size-full object-cover" />
-                        : <video src={file.url} className="size-full object-cover" muted preload="metadata" />}
+                      <MediaThumbnail file={file} image={kind === "image"} />
                       {current ? <span className="absolute top-1.5 left-1.5 rounded-[3px] bg-admin-accent px-1.5 text-xs font-medium text-admin-accent-fg">当前</span> : null}
                     </span>
-                    <span className="block truncate px-2 pt-1.5 font-admin-mono text-xs text-admin-fg" title={file.pathname}>{file.pathname}</span>
+                    <span className="block truncate px-2 pt-1.5 font-admin-mono text-xs text-admin-fg" title={file.pathname}>{mediaFileName(file.pathname)}</span>
                     <span className="block px-2 pb-1.5 font-admin-mono text-xs text-admin-fg-3">{file.sizeMB} MB</span>
                   </button>
                 );

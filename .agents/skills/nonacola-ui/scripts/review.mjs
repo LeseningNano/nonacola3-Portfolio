@@ -5,8 +5,10 @@ import { join } from "node:path";
 
 const args = process.argv.slice(2);
 const admin = args.includes("--admin");
-const paths = args.filter(arg => arg !== "--admin");
-if (!paths.length) paths.push("/login");
+const flows = args.includes("--flows");
+const paths = args.filter(arg => arg !== "--admin" && arg !== "--flows");
+if (flows && (!admin || paths.length)) throw Error("Use --admin --flows without page paths");
+if (!paths.length && !flows) paths.push("/login");
 const port = Number(process.env.UI_PORT || 3216);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid UI_PORT");
 const origin = "http://127.0.0.1:" + port;
@@ -21,7 +23,7 @@ await mkdir(dir, { recursive: true });
 console.log(dir);
 const results = [];
 const browser = await chromium.launch({ channel: process.env.UI_BROWSER || "chrome" });
-const context = await browser.newContext({ reducedMotion: "reduce", locale: "zh-CN" });
+const context = await browser.newContext({ reducedMotion: "reduce", locale: "zh-CN", hasTouch: flows, serviceWorkers: "block" });
 context.setDefaultTimeout(15000);
 context.setDefaultNavigationTimeout(120000);
 
@@ -68,6 +70,7 @@ function inspectLayout() {
     const style = getComputedStyle(adminRoot);
     const color = token => style.getPropertyValue("--admin-" + token).trim();
     checkPair("primary", color("accent-fg"), color("accent"));
+    checkPair("delete", color("danger-fg"), color("danger"));
     for (const token of ["fg-3", "accent-text", "success-text", "danger"]) {
       checkPair(token, color(token), color("panel"));
     }
@@ -107,6 +110,23 @@ function inspectLayout() {
   if (zones.length === 2 && zones[0].right > zones[1].left + 1 && zones[0].bottom > zones[1].top + 1) {
     failures.push("HUD panels overlap");
   }
+  const stage = document.querySelector("[data-stage-hud]");
+  if (stage && visible(stage)) {
+    const bounds = stage.getBoundingClientRect();
+    const [brand, news] = stage.children;
+    const buttons = [...brand.querySelectorAll("span")].map(el => el.getBoundingClientRect());
+    if (buttons.some(r => r.right > bounds.right + 1 || Math.abs(r.height - buttons[0].height) > 1)) {
+      failures.push("preview action alignment");
+    }
+    if (visible(news) && (news.getBoundingClientRect().right > bounds.right + 1
+      || news.getBoundingClientRect().left < brand.getBoundingClientRect().right)) {
+      failures.push("preview news overflow");
+    }
+  }
+  for (const toolbar of document.querySelectorAll("[data-markdown-editor] > [role=group][aria-label='Markdown 工具栏']")) {
+    const rows = new Set([...toolbar.querySelectorAll("button")].map(el => Math.round(el.getBoundingClientRect().top)));
+    if (rows.size > 2 || toolbar.scrollWidth > toolbar.clientWidth + 1) failures.push("Markdown toolbar overflow");
+  }
   if (location.pathname === "/login") {
     const fields = [...document.querySelectorAll("main input, main button[type=submit]")].map(el => el.getBoundingClientRect());
     if (fields.length !== 3 || fields.some(r => Math.abs(r.left - fields[0].left) > 1 || Math.abs(r.right - fields[0].right) > 1)) {
@@ -134,6 +154,18 @@ async function capture(path, width, height, theme, index) {
     if (theme !== "default") {
       await page.addInitScript(value => localStorage.setItem("nonacola3-admin-theme", value), theme);
     }
+    if (path === "/dashboard/home" && width === 1440 && theme === "dark") {
+      // Exercise a warm video cache with a slow JS bundle on one of the six passes.
+      let stage;
+      await page.route(/\/_next\/static\/.*\.js(?:\?.*)?$/, async route => {
+        stage ??= page.waitForFunction(() => {
+          const video = document.querySelector("main video[loop]");
+          return video ? video.readyState >= 2 || Boolean(video.error) : Boolean(document.querySelector("main"));
+        }, null, { timeout: 5000 }).catch(() => null);
+        await stage;
+        await route.continue();
+      });
+    }
     const response = await page.goto(origin + path, { waitUntil: "domcontentloaded" });
     if (!response?.ok()) throw Error("HTTP " + response?.status());
     if (page.url() !== new URL(path, origin).href) throw Error("Unexpected redirect");
@@ -145,6 +177,39 @@ async function capture(path, width, height, theme, index) {
       });
     }
     if (theme !== "default") await page.locator('[data-admin-theme="' + theme + '"]').first().waitFor();
+    if (path.startsWith("/dashboard")) {
+      // Wait for the workbench to register its history handlers and finish showing
+      // the requested view, including query-driven editors and sorting mode.
+      await page.waitForFunction(() => {
+        const view = document.querySelector("[data-workspace-view]");
+        return Number.isInteger(history.state?.adminIndex) && view && getComputedStyle(view).opacity === "1";
+      }, null, { timeout: 15000 });
+      const url = new URL(path, origin);
+      if (url.pathname === "/dashboard/news/new") {
+        await page.locator(url.searchParams.get("type") === "article" ? "#article-title" : "#short-post-body").waitFor();
+      }
+      if (url.pathname === "/dashboard/works" && url.searchParams.get("reorder") === "1") {
+        await page.getByRole("button", { name: "退出排序", exact: true }).waitFor();
+      }
+    }
+    if (path === "/dashboard/home" && await page.locator("main video[loop]").count()) {
+      const ready = await page.waitForFunction(() => {
+        const video = document.querySelector("main video[loop]");
+        return video?.error || (video?.readyState >= 2 && !video.seeking);
+      }, null, { timeout: 20000 }).then(() => true, () => false);
+      if (!ready) errors.push("stage video timed out");
+      else if (await page.locator("main video[loop]").evaluate(video => Boolean(video.error))) errors.push("stage video failed");
+      else {
+        const timeline = page.getByRole("slider", { name: "拖动预览视频进度以选择截帧画面" });
+        const capture = page.getByRole("button", { name: "截取当前帧为底图", exact: true });
+        await page.waitForFunction(() => {
+          const video = document.querySelector("main video[loop]");
+          const range = document.querySelector("main input[type=range]");
+          return range && !range.disabled && Number(range.max) === video.duration;
+        }, null, { timeout: 3000 }).catch(() => errors.push("stage duration out of sync"));
+        if (!await timeline.isEnabled() || !await capture.isEnabled()) errors.push("stage controls disabled after loading");
+      }
+    }
     if (path === "/dashboard/media") {
       await page.locator("#media-search").waitFor();
       await page.getByRole("status", { name: "正在加载媒体库" }).waitFor({ state: "hidden", timeout: 30000 });
@@ -196,6 +261,10 @@ async function capture(path, width, height, theme, index) {
 
 try {
   if (admin) await login();
+  if (flows) {
+    const { runAdminFlows } = await import("./admin-flows.mjs");
+    await runAdminFlows(context, origin, results);
+  }
   for (const [i, path] of paths.entries()) {
     for (const theme of path.startsWith("/dashboard") ? ["dark", "light"] : ["default"]) {
       for (const [width, height] of [[1440,900], [820,1180], [390,844]]) {

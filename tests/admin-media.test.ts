@@ -543,12 +543,15 @@ test("media deletion route authorizes, validates, and freshly rechecks before Bl
   assert.match(source, /fail\([^\n]*502/);
 });
 
-test("Media library filters by kind, unused state, and filename", () => {
+test("Media library filters by kind, unused state, filename and reference title", () => {
   const files = [mediaFile("hero.mp4", [reference("hero")]), mediaFile("unused.webp", [])];
 
   assert.deepEqual(filterMediaFiles(files, "video", "").map(({ pathname }) => pathname), ["uploads/hero.mp4"]);
   assert.deepEqual(filterMediaFiles(files, "unused", "").map(({ pathname }) => pathname), ["uploads/unused.webp"]);
   assert.deepEqual(filterMediaFiles(files, "all", "UNUSED").map(({ pathname }) => pathname), ["uploads/unused.webp"]);
+  const linked = mediaFile("intro.mp4", [{ ...reference("hero"), label: "Behind The Scenes" }]);
+  assert.deepEqual(filterMediaFiles([linked], "all", " behind "), [linked]);
+  assert.deepEqual(filterMediaFiles([linked], "unused", " behind "), []);
 });
 
 test("Media library sorts by upload time, size, name, and reference status without mutating input", () => {

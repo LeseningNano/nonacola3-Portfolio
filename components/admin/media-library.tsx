@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type Dra
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowUpDown,
+  ArrowUpRight,
   Check,
   ChevronDown,
   ImageIcon,
@@ -25,6 +26,11 @@ import {
 import { AdminEmptyState } from "@/components/admin/admin-empty-state";
 import { AdminFilterGroup } from "@/components/admin/admin-filter-group";
 import { AdminMediaSkeleton } from "@/components/admin/admin-media-skeleton";
+import { MediaThumbnail } from "@/components/admin/media-thumbnail";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { mediaFileName, mediaReferenceHref } from "@/lib/admin-media-source";
+import { confirmAdminWrite } from "@/lib/admin-client";
+import { formatAdminDate } from "@/lib/admin-navigation";
 import {
   AdminConfirmDeleteButton,
   AdminCopyButton,
@@ -36,7 +42,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminSearch } from "@/components/admin/admin-search";
 import { AdminStatus } from "@/components/admin/admin-status";
 import { AdminToolbar } from "@/components/admin/admin-toolbar";
-import { useOptionalAdminWorkbench } from "@/components/admin/admin-workbench-context";
+import { useOptionalAdminWorkbench, useWorkspaceState } from "@/components/admin/admin-workbench-context";
 import {
   formatUploadProgressLabel,
   uploadMediaFile,
@@ -101,9 +107,12 @@ export function MediaLibrary() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const loading = !inventory && !loadError;
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [filter, setFilter] = useState<MediaLibraryFilter>("all");
-  const [sort, setSort] = useState<MediaLibrarySort>("newest");
-  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useWorkspaceState<MediaLibraryFilter>("media:filter", "all");
+  const [sort, setSort] = useWorkspaceState<MediaLibrarySort>("media:sort", "newest");
+  const [query, setQuery] = useWorkspaceState("media:query", "");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLoads, setPreviewLoads] = useState<Record<string, number>>({});
+  const preview = previewUrl ? state.files.find((file) => file.url === previewUrl) : undefined;
   const [dragActive, setDragActive] = useState(false);
   const [dropUpload, setDropUpload] = useState<{
     name: string;
@@ -113,6 +122,7 @@ export function MediaLibrary() {
     transfer: { loaded: number; total: number } | null;
   } | null>(null);
   const dropAbortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => dropAbortRef.current?.abort(), []);
   const [inventoryRequest] = useState(() => createMediaInventoryRequestController(setRefreshing));
 
   const invalidateInventoryRequests = useCallback(() => {
@@ -174,17 +184,22 @@ export function MediaLibrary() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: file.url }),
       });
-      if (!response.ok) {
+      if (response.status === 409) {
         const payload = (await response.json().catch(() => ({}))) as { error?: unknown; references?: unknown };
-        if (response.status === 409 && isMediaReferences(payload.references)) {
+        if (isMediaReferences(payload.references)) {
           const message = "文件现已被引用，不能删除。";
           dispatch({ type: "delete-conflict", message, references: payload.references });
+          const references = payload.references;
+          setMediaInventory?.((prev) => prev ? {
+            ...prev, files: prev.files.map((item) => item.url === file.url ? { ...item, references } : item),
+          } : prev);
           setFilter("all");
-          toastError(message);
+          toastError(message, "media-delete:" + file.url);
           return;
         }
         throw new Error(errorMessage(payload));
       }
+      await confirmAdminWrite(response, "删除失败，请稍后重试。");
       dispatch({ type: "delete-success" });
       if (inventory) {
         const nextTotalSize = Math.max(0, inventory.totalSize - file.size);
@@ -200,12 +215,12 @@ export function MediaLibrary() {
             : prev,
         );
       }
-      toastSuccess("媒体已删除");
+      toastSuccess("媒体已删除", "media-delete:" + file.url);
       setSuccessMessage(`媒体已删除：${file.pathname}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : fallbackError;
       dispatch({ type: "delete-error", message });
-      toastError(message);
+      toastError(message, "media-delete:" + file.url);
     }
   }
 
@@ -218,7 +233,11 @@ export function MediaLibrary() {
     event.preventDefault();
     setDragActive(false);
     const file = event.dataTransfer.files?.[0];
-    if (!file || dropUpload) return;
+    if (!file || dropAbortRef.current || activeUpload) return;
+    if (event.dataTransfer.files.length > 1) {
+      toastError("请一次拖入一个文件。");
+      return;
+    }
 
     const kind = file.type.startsWith("video/") ? "video" : file.type.startsWith("image/") ? "image" : null;
     if (!kind) {
@@ -258,6 +277,7 @@ export function MediaLibrary() {
           },
         },
       );
+      if (controller.signal.aborted) return;
       toastSuccess(
         compressionSummary
           ? `已上传 ${file.name} · ${compressionSummary}`
@@ -309,12 +329,12 @@ export function MediaLibrary() {
     videoStandardUpload.error ??
     videoHeroUpload.error ??
     videoOriginalUpload.error;
-  const counts = {
+  const counts = useMemo(() => ({
     all: state.files.length,
     image: filterMediaFiles(state.files, "image", "").length,
     video: filterMediaFiles(state.files, "video", "").length,
     unused: filterMediaFiles(state.files, "unused", "").length,
-  };
+  }), [state.files]);
 
   return (
     <div
@@ -454,7 +474,7 @@ export function MediaLibrary() {
             onChange={setFilter}
           />
         )}
-        search={<AdminSearch id="media-search" label="按文件名搜索" placeholder="按文件名搜索" value={query} onChange={setQuery} resultCount={loading || loadError ? undefined : visibleFiles.length} />}
+        search={<AdminSearch id="media-search" label="搜索文件名或引用标题" placeholder="文件名、引用标题" value={query} onChange={setQuery} resultCount={loading || !inventory ? undefined : visibleFiles.length} />}
         actions={(
           <>
             <Menu>
@@ -498,27 +518,27 @@ export function MediaLibrary() {
       {state.error ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-admin-danger/30 bg-admin-danger/10 px-3.5 py-2.5 text-sm text-admin-danger">
           <p role="alert">删除未完成，文件已恢复：{state.error}</p>
-          {state.retryFile ? <Button type="button" size="sm" variant="outline" onClick={() => void deleteFile(state.retryFile!)}>重新尝试删除 {state.retryFile.pathname}</Button> : null}
+          {state.retryFile ? <Button type="button" size="sm" variant="outline" className="max-w-full" title={state.retryFile.pathname} onClick={() => void deleteFile(state.retryFile!)}>重新尝试删除 <span className="truncate">{mediaFileName(state.retryFile.pathname)}</span></Button> : null}
         </div>
       ) : null}
       {loading ? <AdminMediaSkeleton /> : null}
       {!loading && loadError ? (
-        <div className="admin-surface space-y-3 rounded-xl px-5 py-12 text-center">
-          <p role="alert" className="text-sm text-admin-danger">{loadError}</p>
+        <div className="admin-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
+          <p role="alert" className="text-sm text-admin-danger">{inventory ? "刷新失败，已保留上次加载的文件。" : ""}{loadError}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadInventory()}>重试</Button>
         </div>
       ) : null}
       {!loading && !loadError && state.files.length === 0 ? (
         <AdminEmptyState icon={Images} title="媒体库还没有文件" description="点击右上角上传，或直接把图片/视频拖到这里。" />
       ) : null}
-      {!loading && !loadError && state.files.length > 0 && visibleFiles.length === 0 ? (
+      {!loading && state.files.length > 0 && visibleFiles.length === 0 ? (
         <AdminEmptyState
           icon={SearchX}
           title={query.trim() ? `没有匹配「${query.trim()}」的媒体` : "当前筛选下没有媒体"}
           action={<Button type="button" variant="outline" size="sm" onClick={() => { setFilter("all"); setQuery(""); }}>清除筛选</Button>}
         />
       ) : null}
-      {!loading && !loadError && visibleFiles.length > 0 ? (
+      {!loading && visibleFiles.length > 0 ? (
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={filter}
@@ -530,18 +550,123 @@ export function MediaLibrary() {
           >
             <AnimatePresence initial={false}>
               {visibleFiles.map((file) => (
-                <MediaCard key={file.url} file={file} deleting={state.deletingUrl === file.url} onDelete={deleteFile} />
+                <MediaCard
+                  key={file.url} file={file} previewLoads={previewLoads[file.url]}
+                  deleting={state.deletingUrl === file.url} deleteLocked={Boolean(state.deletingUrl)}
+                  onDelete={deleteFile} onPreview={setPreviewUrl}
+                />
               ))}
             </AnimatePresence>
           </motion.div>
         </AnimatePresence>
       ) : null}
+      <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreviewUrl(null); }}>
+        {preview ? (
+          <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-auto rounded-xl bg-admin-panel text-admin-fg sm:max-w-3xl">
+            <DialogHeader className="min-w-0 pr-8">
+              <DialogTitle className="wrap-anywhere">{mediaFileName(preview.pathname)}</DialogTitle>
+              <DialogDescription className="font-admin-mono text-xs text-admin-fg-2">
+                {preview.sizeMB} MB{preview.uploadedAt ? ` · 上传于 ${formatAdminDate(preview.uploadedAt)}` : ""}
+              </DialogDescription>
+            </DialogHeader>
+            <LibraryPreview
+              key={preview.url}
+              file={preview}
+              onReady={() => setPreviewLoads(prev => ({
+                ...prev, [preview.url]: (prev[preview.url] ?? 0) + 1,
+              }))}
+            />
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1 font-admin-mono text-xs wrap-anywhere text-admin-fg-2">{preview.pathname}</p>
+              <AdminCopyButton value={preview.url} ariaLabel="复制文件链接" />
+              <a href={preview.url} target="_blank" rel="noopener noreferrer" className={adminIconActionClass} aria-label="打开原文件" title="打开原文件">
+                <ArrowUpRight aria-hidden="true" />
+              </a>
+            </div>
+            <div className="space-y-2 border-t border-admin-line pt-3">
+              <h3 className="text-sm font-medium">{preview.references.length ? `使用位置 · ${preview.references.length}` : "暂无内容引用此文件"}</h3>
+              {preview.references.map((reference) => (
+                <a
+                  key={reference.kind + ":" + reference.id + ":" + reference.field}
+                  href={mediaReferenceHref(reference)}
+                  onClick={(event) => {
+                    if (!workbench || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    if (reference.kind === "showreel" || reference.kind === "showreel-poster") {
+                      workbench.memory.write("works:showreelOpen", true);
+                    }
+                    setPreviewUrl(null);
+                    workbench.navigate(mediaReferenceHref(reference));
+                  }}
+                  title={reference.label}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md bg-admin-raised px-3 py-2.5 text-sm hover:text-admin-accent-text focus-visible:outline-2 focus-visible:outline-admin-accent sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+                >
+                  <span className="line-clamp-2 min-w-0 wrap-anywhere">{reference.label}</span>
+                  <span className="text-xs text-admin-fg-2 max-sm:col-start-1">{referenceFieldLabel(reference.kind)}</span>
+                  <ArrowUpRight aria-hidden="true" className="size-4 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" />
+                </a>
+              ))}
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
     </div>
   );
 }
 
-function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: boolean; onDelete: (file: MediaFile) => void }) {
-  const isImage = /\.(jpe?g|png|webp|gif|avif|svg)(?:[?#]|$)/i.test(file.pathname);
+function isImageFile(file: MediaFile) {
+  return /\.(jpe?g|png|webp|gif|avif|svg)(?:[?#]|$)/i.test(file.pathname);
+}
+
+function LibraryPreview({ file, onReady }: { file: MediaFile; onReady: () => void }) {
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  function ready() {
+    setStatus("ready");
+    if (status !== "ready") onReady();
+  }
+  function failed() {
+    setStatus("failed");
+  }
+
+  if (status === "failed") {
+    return (
+      <div className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-lg bg-admin-raised p-4">
+        <p role="alert" className="text-sm text-admin-fg-2">预览加载失败</p>
+        <Button type="button" size="sm" variant="outline" onClick={() => setStatus("loading")}>
+          <RefreshCw aria-hidden="true" />重试预览
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative grid min-h-32 place-items-center overflow-hidden rounded-lg bg-black">
+      {status !== "ready" ? (
+        <span role="status" className="pointer-events-none absolute flex items-center gap-2 text-xs text-white">
+          <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />正在加载预览
+        </span>
+      ) : null}
+      {isImageFile(file) ? (
+        // eslint-disable-next-line @next/next/no-img-element -- User-managed remote asset.
+        <img src={file.url} alt={mediaFileName(file.pathname)} onLoad={ready} onError={failed}
+          className="max-h-[52dvh] w-full object-contain" />
+      ) : (
+        <video src={file.url} controls playsInline preload="metadata" onLoadedMetadata={ready} onError={failed}
+          className="max-h-[52dvh] w-full" />
+      )}
+    </div>
+  );
+}
+
+function MediaCard({ file, previewLoads, deleting, deleteLocked, onDelete, onPreview }: {
+  file: MediaFile;
+  previewLoads?: number;
+  deleting: boolean;
+  deleteLocked: boolean;
+  onDelete: (file: MediaFile) => void;
+  onPreview: (url: string) => void;
+}) {
+  const isImage = isImageFile(file);
   const referenced = file.references.length > 0;
   const referenceLabels = file.references.map((reference) => (
     reference.kind === "hero" || reference.kind === "hero-poster" || reference.kind === "showreel"
@@ -558,30 +683,22 @@ function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: bo
       transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
       className="admin-surface group min-w-0 overflow-hidden rounded-xl transition-[border-color,box-shadow] duration-200 hover:border-admin-line-strong"
     >
-      <div className="relative aspect-video overflow-hidden bg-admin-raised">
-        {isImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={file.url}
-            alt=""
-            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-          />
-        ) : (
-          <video
-            src={file.url}
-            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-            muted
-            preload="metadata"
-          />
-        )}
+      <button
+        type="button"
+        aria-label={`预览 ${file.pathname}`}
+        aria-haspopup="dialog"
+        onClick={() => onPreview(file.url)}
+        className="relative block aspect-video w-full cursor-zoom-in overflow-hidden bg-admin-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-admin-accent"
+      >
+        <MediaThumbnail file={file} image={isImage} previewLoads={previewLoads} />
         <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-white backdrop-blur-xs">
           {isImage ? <ImageIcon aria-hidden="true" className="size-3" /> : <Video aria-hidden="true" className="size-3" />}
           {isImage ? "图片" : "视频"}
         </span>
-      </div>
+      </button>
       <div className="min-w-0 space-y-2 p-3">
         <div className="flex min-w-0 items-baseline justify-between gap-2">
-          <p className="min-w-0 truncate font-admin-mono text-xs text-admin-fg" title={file.pathname}>{file.pathname}</p>
+          <p className="min-w-0 truncate font-admin-mono text-xs text-admin-fg" title={file.pathname}>{mediaFileName(file.pathname)}</p>
           <p className="shrink-0 font-admin-mono text-[11px] text-admin-fg-3 tabular-nums">{file.sizeMB} MB</p>
         </div>
 
@@ -598,6 +715,7 @@ function MediaCard({ file, deleting, onDelete }: { file: MediaFile; deleting: bo
             {!referenced ? (
               <AdminConfirmDeleteButton
                 pending={deleting}
+                disabled={deleteLocked}
                 ariaLabel={`删除 ${file.pathname}`}
                 title="永久删除此文件（仅检查数据库内精确托管 URL）"
                 onConfirm={() => void onDelete(file)}

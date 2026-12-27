@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "ui:review": "node .agents/skills/nonacola-ui/scripts/review.mjs",
+    "ui:flows": "node .agents/skills/nonacola-ui/scripts/review.mjs --admin --flows",
     "build": "prisma migrate deploy && next build --webpack",
     "start": "next start",
     "postinstall": "prisma generate",

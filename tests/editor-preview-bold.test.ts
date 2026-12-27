@@ -7,9 +7,11 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 // 作品编辑器：Case Study 和文章编辑器一样带实时预览
 test("work editor shows a live preview of the case study", () => {
   const source = read("components/admin/work-editor.tsx");
-  assert.match(source, /实时预览/);
-  assert.match(source, /<MarkdownBody content=\{state\.form\.description\} \/>/);
-  assert.match(source, /aria-labelledby="work-preview-label"/);
+  assert.match(source, /<MarkdownEditor\s+value=\{state\.form\.description\}/);
+  const editor = read("components/markdown-editor.tsx");
+  assert.match(editor, /aria-label="实时预览"/);
+  assert.match(editor, /useDeferredValue\(value\)/);
+  assert.match(editor, /<PreviewBody content=\{previewMarkdown\(previewValue\)\} \/>/);
 });
 
 // 粗体规则见 tests/misans.test.ts（MiSans 有真正的中等字重，不再用描边）

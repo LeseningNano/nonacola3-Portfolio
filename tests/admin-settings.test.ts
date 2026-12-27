@@ -5,6 +5,11 @@ import {
   createSaveableSettingState,
   isSaveableSettingDirty,
   reduceSaveableSettingState,
+  resolveHeroSettings,
+  resolveShowreelSettings,
+  validateHeroDraft,
+  validateNoticeDraft,
+  validateShowreelDraft,
 } from "../lib/admin-settings";
 import {
   computePosterFrameSize,
@@ -13,6 +18,40 @@ import {
   resolveHeroMedia,
 } from "../lib/hero";
 import { heroMutateSchema } from "../lib/schemas";
+
+test("dashboard checks the enabled notice and link before submitting", () => {
+  assert.ok(validateNoticeDraft({ enabled: true, text: " ", href: "" }).text);
+  assert.ok(validateNoticeDraft({ enabled: true, text: "公告", href: "//example.org" }).href);
+  assert.deepEqual(validateNoticeDraft({ enabled: false, text: "", href: "" }), {});
+  assert.deepEqual(validateNoticeDraft({ enabled: true, text: "公告", href: "/works" }), {});
+});
+
+test("Showreel accepts blank and direct sources and flags a platform URL in file mode", () => {
+  const initial = { url: "", posterUrl: "", videoType: "upload" as const };
+  assert.deepEqual(validateShowreelDraft(initial), {});
+  assert.deepEqual(validateShowreelDraft({ ...initial, url: "/video.mp4" }), {});
+  const url = "https://www.youtube.com/watch?v=test";
+  assert.match(validateShowreelDraft({ ...initial, url }).url ?? "", /嵌入链接/);
+  assert.deepEqual(validateShowreelDraft({ ...initial, url, videoType: "url" }), {});
+  assert.ok(validateShowreelDraft({ ...initial, posterUrl: "a".repeat(2001) }).posterUrl);
+  assert.ok(validateShowreelDraft({ ...initial, url: "a".repeat(2001) }).url);
+});
+
+test("Hero background accepts direct MP4 and WebM with query strings but excludes embedded video", () => {
+  const validate = (videoUrl: string) => validateHeroDraft({ videoUrl, posterUrl: "" });
+  assert.deepEqual(validate("https://example.org/background.MP4?download=1"), {});
+  assert.deepEqual(validate("/cover.webm"), {});
+  assert.ok(validate("  ").videoUrl);
+  assert.ok(validate("https://www.youtube.com/watch?v=abc").videoUrl);
+  assert.ok(validate("https://www.bilibili.com/video/BV123").videoUrl);
+});
+
+test("settings reflect the normalized server value after saving", () => {
+  const saved = reduceSaveableSettingState(createSaveableSettingState("  text   "), { type: "save-success", value: "text" });
+  assert.equal(saved.saved, "text");
+  assert.equal(saved.draft, "text");
+  assert.equal(isSaveableSettingDirty(saved), false);
+});
 
 test("Hero media falls back to the bundled poster", () => {
   assert.deepEqual(resolveHeroMedia({ blobUrl: "https://example.com/hero.mp4", posterUrl: null }), {
@@ -49,7 +88,8 @@ test("Home and Works workspaces reuse MediaField for Hero and Showreel while leg
   assert.match(works, /\/api\/showreel/);
   assert.match(works, /MediaField/);
   assert.match(layout, /posterUrl/);
-  assert.match(layout, /DEFAULT_HERO_POSTER_URL/);
+  assert.match(layout, /resolveHeroSettings\(heroRecord\)/);
+  assert.match(layout, /resolveShowreelSettings\(showreelRecord\)/);
   assert.match(legacySettings, /redirect\("\/dashboard\/home"\)/);
 });
 
@@ -148,10 +188,49 @@ test("formatStageTimecode formats video positions as MM:SS.d", () => {
 test("HomeWorkspace enlarges the 16:9 stage monitor and wires frame capture to R2 upload", () => {
   const home = readFileSync(new URL("../components/admin/home-workspace.tsx", import.meta.url), "utf8");
   assert.match(home, /calc\(62vh\*16\/9\)/);
-  assert.match(home, /crossOrigin=/);
+  const capture = readFileSync(new URL("../components/admin/capture-frame.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(home, /crossOrigin=/);
+  assert.match(home, /await drawPosterFrame\(/);
+  assert.match(capture, /frame\.crossOrigin = "anonymous"/);
+  assert.match(capture, /\/api\/media\/frame-source/);
   assert.match(home, /canvasToPosterBlob/);
   assert.match(home, /uploadMediaFile/);
   assert.match(home, /截取当前帧为底图/);
   assert.match(home, /从当前视频截帧/);
   assert.match(home, /隐藏 HUD 叠层/);
+});
+
+test("settings snapshots agree with the dashboard for missing rows and fallback posters", () => {
+  assert.deepEqual(resolveHeroSettings(null), { videoUrl: "", posterUrl: "/hero-poster.webp" });
+  assert.deepEqual(resolveHeroSettings({ blobUrl: "/clip.mp4", posterUrl: null }), {
+    videoUrl: "/clip.mp4", posterUrl: "/hero-poster.webp",
+  });
+  assert.deepEqual(resolveShowreelSettings(null), {
+    url: "", videoType: "url", posterUrl: "/hero-poster.webp", duration: "",
+  });
+  assert.deepEqual(resolveShowreelSettings({
+    showreelUrl: "/clip.mp4", videoType: "upload", posterUrl: "  ", duration: " 01:20 ",
+  }), { url: "/clip.mp4", videoType: "upload", posterUrl: "/hero-poster.webp", duration: "01:20" });
+});
+
+test("merging a settings conflict updates the baseline without marking local changes as saved", () => {
+  const original = { text: "original", href: "/works" };
+  const saved = { text: "new", href: "/works" };
+  const draft = { ...saved, href: "/news" };
+  const state = reduceSaveableSettingState(createSaveableSettingState(original), { type: "merge", saved, draft });
+  assert.deepEqual(state.saved, saved);
+  assert.deepEqual(state.draft, draft);
+  assert.equal(isSaveableSettingDirty(state), true);
+  const reverted = reduceSaveableSettingState(state, { type: "revert-field", field: "href" });
+  assert.deepEqual(reverted.draft, saved);
+  assert.equal(reverted.status, "clean");
+});
+
+test("settings require complete snapshots with valid field types", () => {
+  const change = { blobUrl: "/new.mp4" };
+  const expected = resolveHeroSettings(null);
+  assert.ok(heroMutateSchema.safeParse({ ...change, expected }).success);
+  for (const invalid of [{}, { videoUrl: "old" }, { ...expected, posterUrl: null }, { ...expected, id: "extra" }]) {
+    assert.equal(heroMutateSchema.safeParse({ ...change, expected: invalid }).success, false);
+  }
 });

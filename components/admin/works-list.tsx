@@ -180,7 +180,7 @@ export function WorksList({ initialWorks }: { initialWorks: Video[] }) {
                               disabled={isDeleting}
                               aria-label={`确认删除 ${work.title}`}
                               onClick={() => void deleteWork(work.id)}
-                              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2.5 text-xs font-medium text-white transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:opacity-50"
+                              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2.5 text-xs font-medium text-admin-danger-fg transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:opacity-50"
                             >
                               <Check aria-hidden="true" className="size-3" />
                               确认删除

@@ -10,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { MediaFile } from "@/lib/admin-media";
 import { parseAdminRoute, type AdminRoute } from "@/lib/admin-navigation";
 import type { SiteNoticeValue } from "@/lib/site-notice";
@@ -40,6 +40,7 @@ export type AdminMediaInventory = {
 export type AdminWorkbenchInitialData = {
   works: Video[];
   posts: PostItem[];
+  frameLibraryBase: string | null;
   hero: HeroSettingsValue;
   showreel: ShowreelValue;
   notice: SiteNoticeValue;
@@ -47,9 +48,25 @@ export type AdminWorkbenchInitialData = {
 
 type PendingAction = {
   proceed: () => void;
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
 };
 
+function createWorkspaceMemory() {
+  const values = new Map<string, unknown>();
+  return {
+    read<T>(key: string, fallback: T): T {
+      return values.has(key) ? values.get(key) as T : fallback;
+    },
+    write(key: string, value: unknown) {
+      values.set(key, value);
+    },
+  };
+}
+
 type AdminWorkbenchContextValue = {
+  memory: ReturnType<typeof createWorkspaceMemory>;
   // Data store
   works: Video[];
   setWorks: React.Dispatch<React.SetStateAction<Video[]>>;
@@ -61,6 +78,7 @@ type AdminWorkbenchContextValue = {
   upsertPost: (post: PostItem) => void;
   removePost: (id: string) => void;
 
+  frameLibraryBase: string | null;
   hero: HeroSettingsValue;
   setHero: (hero: HeroSettingsValue) => void;
 
@@ -75,7 +93,7 @@ type AdminWorkbenchContextValue = {
   mediaLoading: boolean;
   mediaRefreshing: boolean;
   mediaError: string | null;
-  refreshMediaInventory: (options?: { silent?: boolean }) => Promise<void>;
+  refreshMediaInventory: (options?: { silent?: boolean; reusePending?: boolean }) => Promise<void>;
   setMediaInventory: React.Dispatch<React.SetStateAction<AdminMediaInventory | null>>;
 
   // SPA navigation with URL sync (0ms switch)
@@ -88,6 +106,7 @@ type AdminWorkbenchContextValue = {
   isDirty: boolean;
   setViewDirty: (dirty: boolean) => void;
   confirmLeaveIfDirty: (onProceed: () => void) => void;
+  requestDiscard: (action: PendingAction) => void;
   pendingLeave: PendingAction | null;
   cancelPendingLeave: () => void;
   confirmPendingLeave: () => void;
@@ -117,24 +136,12 @@ export function AdminWorkbenchProvider({
   children: ReactNode;
 }) {
   const nextPathname = usePathname() || "/dashboard/works";
-  const [locationState, setLocationState] = useState<{ pathname: string; search: string }>(() => ({
+  const initialSearch = useSearchParams().toString();
+  const [locationState, setLocationState] = useState(() => ({
     pathname: nextPathname,
-    search: "",
+    search: initialSearch ? "?" + initialSearch : "",
   }));
-
-  // Sync URL query params after hydration to avoid SSR/client mismatch on ?type=article / ?reorder=1
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const currentPath = window.location.pathname || nextPathname;
-      const currentSearch = window.location.search || "";
-      setLocationState((prev) =>
-        prev.pathname === currentPath && prev.search === currentSearch
-          ? prev
-          : { pathname: currentPath, search: currentSearch },
-      );
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [nextPathname]);
+  const [memory] = useState(createWorkspaceMemory);
 
   const [works, setWorks] = useState<Video[]>(initialData.works);
   const [posts, setPosts] = useState<PostItem[]>(initialData.posts);
@@ -153,10 +160,11 @@ export function AdminWorkbenchProvider({
   const [isDirty, setIsDirty] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<PendingAction | null>(null);
   const dirtyRef = useRef(false);
-
-  useEffect(() => {
-    dirtyRef.current = isDirty;
-  }, [isDirty]);
+  const historyIndex = useRef(0);
+  const setViewDirty = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
+    setIsDirty(dirty);
+  }, []);
 
   // Sync persisted theme on mount
   useEffect(() => {
@@ -185,36 +193,49 @@ export function AdminWorkbenchProvider({
     });
   }, []);
 
-  // Keep synced with browser back/forward
+  // Tag only this workbench's entries. Restore the current entry while the
+  // dialog is open so cancellation also preserves the Forward stack.
   useEffect(() => {
-    const onPopState = () => {
-      const next = {
-        pathname: window.location.pathname || "/dashboard/works",
-        search: window.location.search || "",
-      };
-      if (dirtyRef.current) {
-        // Push current URL back and ask via in-app dialog
-        window.history.pushState(null, "", `${locationState.pathname}${locationState.search}`);
+    const history = window.history;
+    const previousRestoration = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    const index = history.state?.adminIndex;
+    if (typeof index === "number") historyIndex.current = index;
+    else history.replaceState({ ...history.state, adminIndex: 0 }, "", window.location.href);
+    let restoring = false;
+    const onPopState = (event: PopStateEvent) => {
+      const target = event.state?.adminIndex;
+      if (restoring && target === historyIndex.current) {
+        restoring = false;
+        return;
+      }
+      const delta = typeof target === "number" ? target - historyIndex.current : 0;
+      if (dirtyRef.current && delta !== 0) {
+        restoring = true;
+        history.go(-delta);
         setPendingLeave({
           proceed: () => {
-            setIsDirty(false);
-            window.history.replaceState(null, "", `${next.pathname}${next.search}`);
-            setLocationState(next);
+            setViewDirty(false);
+            history.go(delta);
           },
         });
         return;
       }
-      setLocationState(next);
+      if (typeof target === "number") historyIndex.current = target;
+      setLocationState({ pathname: window.location.pathname, search: window.location.search });
     };
-
     window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, [locationState.pathname, locationState.search]);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      history.scrollRestoration = previousRestoration;
+    };
+  }, [setViewDirty]);
 
   // Browser tab close warning when dirty
   useEffect(() => {
     if (!isDirty) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return;
       event.preventDefault();
       event.returnValue = "";
     };
@@ -229,41 +250,34 @@ export function AdminWorkbenchProvider({
     }
     setPendingLeave({
       proceed: () => {
-        setIsDirty(false);
+        setViewDirty(false);
         onProceed();
       },
     });
-  }, []);
+  }, [setViewDirty]);
 
   const cancelPendingLeave = useCallback(() => setPendingLeave(null), []);
   const confirmPendingLeave = useCallback(() => {
-    setPendingLeave((current) => {
-      current?.proceed();
-      return null;
-    });
-  }, []);
+    setPendingLeave(null);
+    pendingLeave?.proceed();
+  }, [pendingLeave]);
 
   const navigate = useCallback(
     (href: string, options?: { replace?: boolean; bypassGuard?: boolean }) => {
       const next = splitHref(href);
+      const url = next.pathname + next.search;
+      if (window.location.pathname + window.location.search === url) return;
       const execute = () => {
-        setIsDirty(false);
-        if (typeof window !== "undefined") {
-          const url = `${next.pathname}${next.search}`;
-          if (options?.replace) {
-            window.history.replaceState(null, "", url);
-          } else if (`${window.location.pathname}${window.location.search}` !== url) {
-            window.history.pushState(null, "", url);
-          }
+        if (options?.replace) {
+          window.history.replaceState({ adminIndex: historyIndex.current }, "", url);
+        } else {
+          historyIndex.current += 1;
+          window.history.pushState({ adminIndex: historyIndex.current }, "", url);
         }
         setLocationState(next);
       };
-
-      if (options?.bypassGuard) {
-        execute();
-      } else {
-        confirmLeaveIfDirty(execute);
-      }
+      if (options?.bypassGuard) execute();
+      else confirmLeaveIfDirty(execute);
     },
     [confirmLeaveIfDirty],
   );
@@ -300,7 +314,8 @@ export function AdminWorkbenchProvider({
     setPosts((current) => current.filter((item) => item.id !== id));
   }, []);
 
-  const refreshMediaInventory = useCallback(async (options?: { silent?: boolean }) => {
+  const refreshMediaInventory = useCallback(async (options?: { silent?: boolean; reusePending?: boolean }) => {
+    if (options?.reusePending && mediaAbortRef.current && !mediaAbortRef.current.signal.aborted) return;
     mediaAbortRef.current?.abort();
     const controller = new AbortController();
     mediaAbortRef.current = controller;
@@ -374,6 +389,7 @@ export function AdminWorkbenchProvider({
 
   const value = useMemo<AdminWorkbenchContextValue>(
     () => ({
+      memory,
       works,
       setWorks,
       upsertWork,
@@ -382,6 +398,7 @@ export function AdminWorkbenchProvider({
       setPosts,
       upsertPost,
       removePost,
+      frameLibraryBase: initialData.frameLibraryBase,
       hero,
       setHero,
       showreel,
@@ -399,7 +416,8 @@ export function AdminWorkbenchProvider({
       route,
       navigate,
       isDirty,
-      setViewDirty: setIsDirty,
+      setViewDirty,
+      requestDiscard: setPendingLeave,
       confirmLeaveIfDirty,
       pendingLeave,
       cancelPendingLeave,
@@ -408,12 +426,15 @@ export function AdminWorkbenchProvider({
       toggleTheme,
     }),
     [
+      memory,
+      setViewDirty,
       works,
       upsertWork,
       removeWork,
       posts,
       upsertPost,
       removePost,
+      initialData.frameLibraryBase,
       hero,
       showreel,
       notice,
@@ -453,4 +474,15 @@ export function useAdminWorkbench(): AdminWorkbenchContextValue {
 
 export function useOptionalAdminWorkbench(): AdminWorkbenchContextValue | null {
   return useContext(AdminWorkbenchContext);
+}
+
+
+// The memory belongs to the signed-in layout. Never persist queries to URLs or disk.
+export function useWorkspaceState<T>(key: string, fallback: T) {
+  const memory = useOptionalAdminWorkbench()?.memory;
+  const [value, setValue] = useState<T>(() => memory ? memory.read(key, fallback) : fallback);
+  useEffect(() => {
+    memory?.write(key, value);
+  }, [key, memory, value]);
+  return [value, setValue] as const;
 }

@@ -146,6 +146,7 @@
   --color-admin-success: var(--admin-success);
   --color-admin-success-text: var(--admin-success-text);
   --color-admin-danger: var(--admin-danger);
+  --color-admin-danger-fg: var(--admin-danger-fg);
   --font-pixel: var(--font-bitcount), ui-monospace, monospace;
   --font-admin-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
 }
@@ -167,6 +168,7 @@
   --admin-success: #34d399;
   --admin-success-text: #4ade80;
   --admin-danger: #f43f5e;
+  --admin-danger-fg: #09090b;
   --admin-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px rgba(0, 0, 0, 0.24);
   --admin-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
@@ -175,6 +177,35 @@
 /* 后台界面保持系统字体（不用思源黑体）；后台里的正文预览 .article-prose 与前台一致 */
 :root:has([data-admin-theme]) body {
   font-family: Inter, "Inter Fallback", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+/* Keep background save notifications below the active modal. */
+:root:has([data-admin-theme]) [data-toast-region] {
+  z-index: 40;
+  top: auto;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  max-width: calc(100vw - 2rem);
+}
+
+:root:has([data-admin-theme]) [data-toast-region] > div {
+  max-width: min(25rem, 100%);
+  overflow-wrap: anywhere;
+}
+
+:root:has([data-order-actions]) [data-toast-region] {
+  bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+
+[data-admin-theme="dark"] {
+  color-scheme: dark;
+}
+
+[data-admin-theme="light"] {
+  color-scheme: light;
+}
+
+[data-admin-theme] :where(input, textarea, button):focus-visible {
+  scroll-margin-block: 12rem 6rem;
 }
 
 :root:has([data-admin-theme]) {
@@ -217,6 +248,7 @@
   --admin-success: #10b981;
   --admin-success-text: #047352;
   --admin-danger: #c11640;
+  --admin-danger-fg: #ffffff;
   --admin-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.035);
   --admin-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
   --popover: #ffffff;

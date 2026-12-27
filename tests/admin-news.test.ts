@@ -5,11 +5,14 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NewsList } from "../components/admin/news-list";
+import { postMutateSchema, postUpdateSchema } from "../lib/schemas";
 import {
   confirmPostEditorNavigation,
   createPostEditorState,
+  createPostChanges,
   createPostPayload,
   filterAdminPosts,
+  getAdminPostPreview,
   getPostEditorActions,
   getPostKind,
   normalizeAdminPostTitle,
@@ -55,6 +58,18 @@ test("tag search respects publication filters and handles untagged posts", () =>
   assert.deepEqual(filterAdminPosts(posts, "published", "TODO"), []);
 });
 
+test("news list previews remove Markdown and show the relevant passage for long searches", () => {
+  const body = "## **新作品**\n\n" + "内容".repeat(12000) + "FrameRate 调整完成";
+  for (const title of ["作品说明", null]) {
+    const item = { title, body };
+    const summary = getAdminPostPreview(item, "");
+    assert.ok(summary.length <= 121);
+    if (title) assert.ok(summary.startsWith("新作品"));
+    assert.match(getAdminPostPreview(item, "framerate"), /^….{0,5}FrameRate 调整完成$/);
+  }
+  assert.match(getAdminPostPreview({ title: "图", body: "![示例](/test.png)" }, "test.png"), /test.png/);
+});
+
 test("News editor actions reflect current publication state", () => {
   assert.deepEqual(getPostEditorActions(false), {
     secondary: { label: "保存草稿", published: false },
@@ -82,10 +97,14 @@ test("News editors use shared state-aware headers and continuous form sections",
   const source = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
   for (const editor of ["components/admin/short-post-editor.tsx", "components/admin/article-editor.tsx"]) {
     const contents = source(editor);
-    assert.match(contents, /AdminEditorHeader/);
+    assert.match(contents, /usePostEditor\(/);
+    assert.match(contents, /\{header\}/);
     assert.match(contents, /AdminFormSection/);
-    assert.match(contents, /getPostEditorActions\(state\.intendedPublished\)/);
+    assert.match(contents, /FieldError/);
   }
+  const shared = source("components/admin/post-editor.tsx");
+  assert.match(shared, /AdminEditorHeader/);
+  assert.match(shared, /getPostEditorActions\(state\.intendedPublished\)/);
 });
 
 test("draft News entries do not expose a public Preview action", () => {
@@ -130,6 +149,18 @@ test("post endpoints and public News treat only null titles as short updates", (
   assert.match(updateRoute, /normalizeAdminPostTitle\(b\.title\)/);
   assert.match(newsSection, /const isArticle = post\.title !== null;/);
   assert.match(articlePage, /post\.title === null/);
+});
+
+test("editing a post sends only changed fields and respects explicit publication changes", () => {
+  const initial = createPostEditorState("article", { ...post("a", "旧标题", "原文", true), tag: "tag" });
+  const titleOnly = createPostChanges({ ...initial, title: " 新标题 " }, true);
+  assert.deepEqual(titleOnly, { title: "新标题" });
+  assert.deepEqual(postUpdateSchema.parse(titleOnly), titleOnly);
+  assert.deepEqual(createPostChanges({ ...initial, tag: "" }, false), { tag: null, published: false });
+  assert.deepEqual(createPostChanges({ ...initial, body: " 新正文 " }, true), { body: "新正文" });
+  assert.equal(postMutateSchema.safeParse(titleOnly).success, false);
+  assert.equal(postUpdateSchema.safeParse({ published: false }).success, false);
+  assert.equal(postUpdateSchema.safeParse({ body: "" }).success, false);
 });
 
 test("short-update draft payload sends null title and explicit published false", () => {
@@ -192,6 +223,39 @@ test("successful News save replaces the baseline without clearing fields", () =>
   });
 });
 
+test("failed publish and unpublish keep the last confirmed visibility and all edits", () => {
+  for (const published of [false, true]) {
+    const initial = createPostEditorState("article", post("p", "Title", "body", published));
+    const edited = reducePostEditorState(initial, { type: "field", field: "body", value: "edits" });
+    const saving = reducePostEditorState(edited, { type: "save-start", published: !published });
+    assert.equal(saving.intendedPublished, published);
+    assert.equal(reducePostEditorState(saving, { type: "field", field: "body", value: "late" }), saving);
+    const failed = reducePostEditorState(saving, { type: "save-error", message: "offline" });
+    assert.equal(failed.intendedPublished, published);
+    assert.equal(failed.body, "edits");
+    assert.deepEqual(failed.baseline, initial.baseline);
+    const response = post("p", "Title", "server version", !published);
+    const saved = reducePostEditorState(saving, { type: "save-success", post: response });
+    assert.equal(saved.intendedPublished, !published);
+    assert.equal(saved.body, "server version");
+    assert.equal(saved.baseline.body, saved.body);
+  }
+});
+
+test("News validates API limits and incomplete Markdown images without blocking ordinary text", () => {
+  const state = { ...createPostEditorState("article"), title: "Title", body: "Body" };
+  for (const [field, value] of [
+    ["title", "x".repeat(201)], ["tag", "x".repeat(51)], ["body", "x".repeat(50001)],
+    ["body", "![上传中：image…](uploading:abc123-1)"],
+  ]) {
+    const result = validatePostEditor({ ...state, [field]: value });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.field, field);
+  }
+  assert.equal(validatePostEditor({ ...state, body: "uploading: documentation" }).ok, true);
+  assert.equal(validatePostEditor({ ...state, body: "x".repeat(50000), tag: "t".repeat(50) }).ok, true);
+});
+
 test("News editor navigation confirms only when content is dirty", () => {
   let confirmationCalls = 0;
   const confirmLeave = () => {
@@ -214,8 +278,9 @@ test("both News editors register their dirty-navigation policy with the Admin sh
     "components/admin/article-editor.tsx",
   ]) {
     const editor = source(path);
-    assert.match(editor, /useAdminNavigationGuard\(confirmNavigation,\s*isDirty\)/);
+    assert.match(editor, /usePostEditor\(/);
   }
+  assert.match(source("components/admin/post-editor.tsx"), /useAdminNavigationGuard\(confirmNavigation,\s*isDirty\)/);
 });
 
 test("article draft payload trims content and preserves explicit published false", () => {
@@ -272,8 +337,9 @@ test("article preview reuses the sanitized Markdown rendering pipeline", () => {
   );
 
   assert.match(source, /MarkdownEditor/);
-  assert.match(source, /MarkdownBody/);
-  assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
+  const editor = readFileSync(new URL("../components/markdown-editor.tsx", import.meta.url), "utf8");
+  assert.match(editor, /memo\(MarkdownBody\)/);
+  assert.doesNotMatch(source + editor, /dangerouslySetInnerHTML/);
 });
 
 test("News SPA workbench dispatches by exact type and title nullability and houses Site Notice", () => {

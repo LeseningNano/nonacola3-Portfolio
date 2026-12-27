@@ -269,7 +269,8 @@ export function filterMediaFiles(
 ): MediaFile[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   return files.filter((file) => {
-    if (normalizedQuery && !file.pathname.toLocaleLowerCase().includes(normalizedQuery)) return false;
+    if (normalizedQuery && !file.pathname.toLocaleLowerCase().includes(normalizedQuery)
+      && !file.references.some(({ label }) => label.toLocaleLowerCase().includes(normalizedQuery))) return false;
     if (filter === "unused") return file.references.length === 0;
     return filter === "all" || mediaKind(file.pathname) === filter;
   });

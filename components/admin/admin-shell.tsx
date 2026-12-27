@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { FormEvent, MouseEvent, ReactNode } from "react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Clapperboard,
   ExternalLink,
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { logoutAdmin } from "@/app/(admin)/dashboard/actions";
+import { storeWorkDraft } from "@/lib/work-draft";
 import {
   ADMIN_MORPH_TRANSITION,
   ADMIN_PAGE_TRANSITION,
@@ -132,7 +133,7 @@ export function useAdminNavigationGuard(guard: NavigationGuard, isDirty = false)
 }
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent";
-const iconButtonClass = `grid size-8 shrink-0 place-items-center rounded-md text-admin-fg-3 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.95] ${focusRing}`;
+const iconButtonClass = `grid size-8 shrink-0 place-items-center max-md:size-[var(--ui-touch)] rounded-md text-admin-fg-3 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.95] ${focusRing}`;
 
 function WorkbenchNavigation({
   onNavigate,
@@ -180,11 +181,13 @@ function WorkbenchNavigation({
                     return;
                   }
                   event.preventDefault();
-                  navigate(item.href);
+                  if (!(isActive && route.section === "works" && route.view === "list")) {
+                    navigate(item.href);
+                  }
                   onNavigate?.();
                 }}
                 className={cn(
-                  "relative flex h-9 items-center justify-between gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-[color,transform] duration-150 active:scale-[0.985]",
+                  "relative flex h-9 items-center justify-between gap-2.5 max-md:h-[var(--ui-touch)] rounded-lg px-2.5 text-[13px] font-medium transition-[color,transform] duration-150 active:scale-[0.985]",
                   focusRing,
                   isActive
                     ? "text-admin-selected-fg"
@@ -232,10 +235,16 @@ function WorkbenchAccountFooter({ userName }: { userName?: string | null }) {
   const name = userName?.trim() || "Admin";
   const formRef = useRef<HTMLFormElement>(null);
 
+  const confirmedLogout = useRef(false);
   const handleSignOut = (event: FormEvent<HTMLFormElement>) => {
-    if (!isDirty) return;
+    if (!isDirty || confirmedLogout.current) {
+      confirmedLogout.current = false;
+      storeWorkDraft(null);
+      return;
+    }
     event.preventDefault();
     confirmLeaveIfDirty(() => {
+      confirmedLogout.current = true;
       formRef.current?.requestSubmit();
     });
   };
@@ -247,7 +256,7 @@ function WorkbenchAccountFooter({ userName }: { userName?: string | null }) {
         onClick={toggleTheme}
         aria-label={theme === "dark" ? "切换到浅色主题" : "切换到深色主题"}
         className={cn(
-          "flex h-9 w-full items-center justify-between rounded-lg px-2.5 text-xs font-medium text-admin-fg-2 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.985]",
+          "flex h-9 w-full items-center justify-between rounded-lg max-md:h-[var(--ui-touch)] px-2.5 text-xs font-medium text-admin-fg-2 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.985]",
           focusRing,
         )}
       >
@@ -319,6 +328,19 @@ function WorkbenchAccountFooter({ userName }: { userName?: string | null }) {
       </div>
     </div>
   );
+}
+
+function WorkspaceScroll({ view }: { view: string }) {
+  const { memory } = useAdminWorkbench();
+  useLayoutEffect(() => {
+    const remember = view.endsWith(":list") || view === "media";
+    const key = "scroll:" + view;
+    window.scrollTo({ top: remember ? memory.read(key, 0) : 0, behavior: "instant" });
+    return () => {
+      if (remember) memory.write(key, window.scrollY);
+    };
+  }, [memory, view]);
+  return null;
 }
 
 function WorkbenchViewport() {
@@ -398,12 +420,14 @@ function WorkbenchViewport() {
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={viewKey}
+        data-workspace-view={viewKey}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -4 }}
         transition={ADMIN_PAGE_TRANSITION}
         className="min-w-0"
       >
+        <WorkspaceScroll view={viewKey} />
         {content}
       </motion.div>
     </AnimatePresence>
@@ -438,10 +462,10 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
       className="min-h-screen bg-admin-canvas text-admin-fg transition-colors duration-200"
     >
       {/* Desktop Sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-width)] flex-col border-r border-admin-line bg-admin-panel px-3 py-5 transition-colors duration-200 md:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--admin-sidebar-width)] flex-col overflow-y-auto overscroll-contain border-r border-admin-line bg-admin-panel px-3 py-5 transition-colors duration-200 md:flex">
         <AdminBrand className="mb-7 px-2" onClick={() => navigate("/dashboard/works")} />
         <WorkbenchNavigation scope="desktop" />
-        <div className="mt-auto">
+        <div className="mt-auto pt-4">
           <WorkbenchAccountFooter userName={userName} />
         </div>
       </aside>
@@ -453,21 +477,21 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
           <DialogTrigger
             ref={triggerRef}
             aria-label="打开管理员导航"
-            className={`grid size-10 place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
+            className={`grid size-[var(--ui-touch)] place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
           >
             <Menu aria-hidden="true" className="size-5" />
           </DialogTrigger>
           <DialogContent
             showCloseButton={false}
-            className="inset-y-0 left-0 h-dvh content-start w-[min(20rem,calc(100%-3rem))] max-w-none translate-x-0 translate-y-0 rounded-none border-r border-admin-line bg-admin-panel px-3 py-5 text-admin-fg ring-0 sm:max-w-none"
+            className="inset-y-0 left-0 h-dvh grid-rows-[auto_minmax(min-content,1fr)_auto] content-start w-[min(20rem,calc(100%-3rem))] max-w-none overflow-y-auto overscroll-contain translate-x-0 translate-y-0 rounded-none border-r border-admin-line bg-admin-panel px-3 py-5 text-admin-fg ring-0 sm:max-w-none"
           >
-            <div className="mb-7 flex items-center justify-between px-2">
+            <div className="flex items-center justify-between px-2">
               <DialogTitle className="font-pixel text-[1.25rem] leading-none text-admin-fg">
                 nonacola3
               </DialogTitle>
               <DialogClose
                 aria-label="关闭管理员导航"
-                className={`grid size-10 place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
+                className={`grid size-[var(--ui-touch)] place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
               >
                 <X aria-hidden="true" className="size-5" />
               </DialogClose>
@@ -476,9 +500,7 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
               scope="mobile"
               onNavigate={() => setMobileNavigationOpen(false)}
             />
-            <div className="absolute right-3 bottom-5 left-3">
-              <WorkbenchAccountFooter userName={userName} />
-            </div>
+            <WorkbenchAccountFooter userName={userName} />
           </DialogContent>
         </Dialog>
       </header>
@@ -498,19 +520,19 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
           if (!open) cancelPendingLeave();
         }}
       >
-        <DialogContent className="rounded-xl bg-admin-panel text-admin-fg ring-admin-line sm:max-w-sm">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl bg-admin-panel text-admin-fg ring-admin-line sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>放弃未保存的更改？</DialogTitle>
+            <DialogTitle>{pendingLeave?.title ?? "放弃未保存的更改？"}</DialogTitle>
             <DialogDescription>
-              当前页面有尚未保存的修改，离开后这些更改将会丢失。
+              {pendingLeave?.description ?? "当前页面有尚未保存的修改，离开后这些更改将会丢失。"}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="border-admin-line bg-admin-raised/50">
-            <Button type="button" variant="outline" size="sm" onClick={cancelPendingLeave}>
+            <Button type="button" variant="outline" size="sm" className="max-sm:h-[var(--ui-touch)]" onClick={cancelPendingLeave}>
               继续编辑
             </Button>
-            <Button type="button" variant="destructive" size="sm" onClick={confirmPendingLeave}>
-              放弃更改
+            <Button type="button" variant="destructive" size="sm" className="bg-admin-danger text-admin-danger-fg hover:bg-admin-danger hover:brightness-110 dark:bg-admin-danger dark:hover:bg-admin-danger max-sm:h-[var(--ui-touch)]" onClick={confirmPendingLeave}>
+              {pendingLeave?.confirmLabel ?? "放弃更改"}
             </Button>
           </DialogFooter>
         </DialogContent>

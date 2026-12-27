@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { db } from "@/lib/db";
+import { editConditions, isMissingRecord, saveAdminRecord } from "@/lib/admin-record";
 import { requireAdmin } from "@/lib/api-auth";
 import { ok, success, notFound, fail, revalidateTags } from "@/lib/api-utils";
 import { videoUpdateSchema } from "@/lib/schemas";
@@ -22,31 +23,18 @@ export async function PUT(
   if (authorizationError) return authorizationError;
 
   const { id } = await params;
-  const parsed = videoUpdateSchema.safeParse(await req.json());
+  const parsed = videoUpdateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail(parsed.error.issues[0]?.message ?? "参数无效", 422);
   }
-  const b = parsed.data;
-
-  const video = await db.video.update({
-    where: { id },
-    data: {
-      ...(b.title !== undefined && { title: b.title }),
-      ...(b.category !== undefined && { category: b.category }),
-      ...(b.embedUrl !== undefined && { embedUrl: b.embedUrl }),
-      ...(b.description !== undefined && { description: b.description }),
-      ...(b.summary !== undefined && { summary: b.summary }),
-      ...(b.role !== undefined && { role: b.role }),
-      ...(b.tools !== undefined && { tools: b.tools }),
-      ...(b.thumbnail !== undefined && { thumbnail: b.thumbnail }),
-      ...(b.featured !== undefined && { featured: b.featured }),
-      ...(b.order !== undefined && { order: b.order }),
-      ...(b.date !== undefined && { date: b.date ? new Date(b.date) : null }),
-    },
-  });
-
-  revalidateTags("videos");
-  return ok(video);
+  const { expected, date, ...fields } = parsed.data;
+  const data = { ...fields, ...(date !== undefined && { date: date ? new Date(date) : null }) };
+  if (!Object.keys(data).length) return fail("没有可保存的作品更改", 422);
+  return saveAdminRecord(
+    () => db.video.update({ where: { id, AND: editConditions(data, expected) }, data }),
+    () => db.video.findUnique({ where: { id } }),
+    () => revalidateTags("videos"),
+  );
 }
 
 export async function DELETE(
@@ -57,7 +45,12 @@ export async function DELETE(
   if (authorizationError) return authorizationError;
 
   const { id } = await params;
-  await db.video.delete({ where: { id } });
+  try {
+    await db.video.delete({ where: { id } });
+  } catch (error) {
+    if (isMissingRecord(error)) return notFound("作品已不存在，请刷新列表。");
+    throw error;
+  }
   revalidateTags("videos");
   return success();
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { confirmAdminWrite, updatePostVisibility } from "@/lib/admin-client";
+
 import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -19,6 +21,7 @@ import { useToast } from "@/components/toast";
 import { formatAdminDate } from "@/lib/admin-navigation";
 import {
   filterAdminPosts,
+  getAdminPostPreview,
   getPostKind,
   reduceNewsListState,
   type NewsFilter,
@@ -63,18 +66,8 @@ export function NewsList({ initialPosts }: { initialPosts: PostItem[] }) {
     dispatch({ type: "toggle-start", id: post.id });
 
     try {
-      const response = await fetch(`/api/posts/${post.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: post.title,
-          body: post.body,
-          tag: post.tag,
-          published,
-        }),
-      });
-      if (!response.ok) throw new Error(await getResponseError(response));
-      dispatch({ type: "mutation-success" });
+      const saved = await updatePostVisibility(post.id, published);
+      dispatch({ type: "mutation-success", post: saved });
       toastSuccess(published ? "已发布" : "已转为草稿");
     } catch (error) {
       dispatch({ type: "mutation-error" });
@@ -89,7 +82,7 @@ export function NewsList({ initialPosts }: { initialPosts: PostItem[] }) {
 
     try {
       const response = await fetch(`/api/posts/${post.id}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(await getResponseError(response));
+      await confirmAdminWrite(response, "删除失败，请稍后重试。");
       dispatch({ type: "mutation-success" });
       toastSuccess("已删除");
     } catch (error) {
@@ -172,9 +165,8 @@ export function NewsList({ initialPosts }: { initialPosts: PostItem[] }) {
                 const pending = state.pendingId === post.id;
                 const isConfirming = confirmDeleteId === post.id;
                 const TypeIcon = kind === "article" ? FileText : MessageCircle;
-                const content = kind === "article"
-                  ? post.title === "" ? "未命名文章" : post.title ?? "未命名文章"
-                  : post.body;
+                const preview = getAdminPostPreview(post, query);
+                const content = kind === "article" ? post.title?.trim() || "未命名文章" : preview;
 
                 return (
                   <motion.li
@@ -199,7 +191,7 @@ export function NewsList({ initialPosts }: { initialPosts: PostItem[] }) {
                       className="col-start-2 row-start-1 min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto"
                     >
                       <span className="block truncate text-sm text-admin-fg">{content}</span>
-                      {kind === "article" ? <span className="mt-0.5 block truncate text-xs text-admin-fg-3">{post.body}</span> : null}
+                      {kind === "article" && preview ? <span className="mt-0.5 block truncate text-xs text-admin-fg-3">{preview}</span> : null}
                     </Link>
                     <span className="hidden min-w-0 truncate text-xs text-admin-fg-2 lg:block">{post.tag ?? "—"}</span>
                     <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-3 lg:col-auto lg:row-auto">
@@ -223,7 +215,7 @@ export function NewsList({ initialPosts }: { initialPosts: PostItem[] }) {
                               disabled={pending}
                               aria-label={`确认删除 ${content}`}
                               onClick={() => void deletePost(post)}
-                              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2.5 text-xs font-medium text-white transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:opacity-50"
+                              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2.5 text-xs font-medium text-admin-danger-fg transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:opacity-50"
                             >
                               <Check aria-hidden="true" className="size-3" />
                               确认删除
@@ -289,13 +281,4 @@ export function NewsList({ initialPosts }: { initialPosts: PostItem[] }) {
       )}
     </div>
   );
-}
-
-async function getResponseError(response: Response): Promise<string> {
-  try {
-    const payload = (await response.json()) as { error?: unknown };
-    return typeof payload.error === "string" && payload.error ? payload.error : fallbackError;
-  } catch {
-    return fallbackError;
-  }
 }

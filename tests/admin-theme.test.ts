@@ -10,7 +10,7 @@ test("admin palette defines dark and light dual themes with utility mappings", (
     ["canvas", "#09090b"], ["panel", "#111114"], ["raised", "#18181c"], ["selected", "#232329"],
     ["line", "#232329"], ["line-strong", "#32323b"], ["fg", "#f4f4f5"], ["fg-2", "#a1a1aa"],
     ["fg-3", "#90909b"], ["accent", "#ff5a1f"], ["accent-fg", "#09090b"], ["accent-text", "#ff8a5c"],
-    ["success", "#34d399"], ["success-text", "#4ade80"], ["danger", "#f43f5e"],
+    ["success", "#34d399"], ["success-text", "#4ade80"], ["danger", "#f43f5e"], ["danger-fg", "#09090b"],
   ]) {
     assert.match(css, new RegExp(`--admin-${name}:\\s*${value};`), name);
     assert.match(css, new RegExp(`--color-admin-${name}:\\s*var\\(--admin-${name}\\);`), `${name} utility`);

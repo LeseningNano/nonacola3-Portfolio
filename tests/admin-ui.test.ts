@@ -67,6 +67,7 @@ test("list searches expose zero matches and only offer clear when populated", ()
 
 test("admin dates use dotted mono format and tolerate missing values", () => {
   assert.equal(formatAdminDate("2026-09-24T12:00:00.000Z"), "2026.09.24");
+  assert.equal(formatAdminDate("2026-09-24T16:00:00.000Z"), "2026.09.25");
   assert.equal(formatAdminDate(null), "—");
   assert.equal(formatAdminDate("not a date"), "—");
 });
@@ -98,8 +99,7 @@ test("every dirty editor protects both client history and browser unload", () =>
   const editorPaths = [
     "../components/admin/work-order-editor.tsx",
     "../components/admin/work-editor.tsx",
-    "../components/admin/short-post-editor.tsx",
-    "../components/admin/article-editor.tsx",
+    "../components/admin/post-editor.tsx",
     "../components/admin/page-settings.tsx",
   ];
 

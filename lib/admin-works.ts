@@ -1,4 +1,5 @@
 import type { Video } from "@/lib/types";
+import { hasUploadingImage, uploadingImageMessage, workLimits } from "@/lib/editor-validation";
 
 export type AdminWork = Video;
 
@@ -72,6 +73,9 @@ type WorkFieldEvent = {
 
 export type WorkEditorEvent =
   | WorkFieldEvent
+  | { type: "draft"; form: WorkFormState }
+  | { type: "restore-draft"; form: WorkFormState }
+  | { type: "merge"; baseline: WorkFormState; form: WorkFormState }
   | { type: "save-start" }
   | { type: "save-success"; form: WorkFormState }
   | { type: "save-error"; message: string };
@@ -242,6 +246,16 @@ export function createWorkPayload(state: WorkFormState): WorkPayload {
   };
 }
 
+export function createWorkChanges(form: WorkFormState, baseline: WorkFormState): Partial<WorkPayload> {
+  const payload = createWorkPayload(form);
+  const fields = Object.keys(payload) as (keyof WorkPayload)[];
+  // Ordering belongs to the sorting screen. A title edit must not restore an
+  // earlier position, featured flag, or media selection from a stale tab.
+  return Object.fromEntries(fields
+    .filter((field) => field !== "order" && form[field] !== baseline[field])
+    .map((field) => [field, payload[field]]));
+}
+
 export function confirmWorkEditorNavigation(
   isDirty: boolean,
   confirmLeave: () => boolean,
@@ -249,7 +263,29 @@ export function confirmWorkEditorNavigation(
   return !isDirty || confirmLeave();
 }
 
-function formsMatch(left: WorkFormState, right: WorkFormState): boolean {
+export type WorkFieldErrors = Partial<Record<keyof typeof workLimits | "date", string>>;
+
+const workFieldLabels = {
+  title: "标题", category: "分类", embedUrl: "视频地址", thumbnail: "缩略图地址",
+  summary: "卡片摘要", role: "职责", tools: "工具", description: "详细说明",
+};
+
+export function validateWorkEditor(form: WorkFormState): WorkFieldErrors {
+  const errors: WorkFieldErrors = {};
+  if (!form.title.trim()) errors.title = "请填写作品标题";
+  if (!form.category.trim()) errors.category = "请填写作品分类";
+  if (!form.embedUrl.trim()) errors.embedUrl = "请从媒体库选择作品视频，或填写视频地址";
+  if (form.date && Number.isNaN(Date.parse(form.date))) errors.date = "请选择有效日期";
+  for (const field of Object.keys(workLimits) as (keyof typeof workLimits)[]) {
+    if (form[field].trim().length > workLimits[field]) {
+      errors[field] = `${workFieldLabels[field]}最多 ${workLimits[field]} 个字符`;
+    }
+  }
+  if (hasUploadingImage(form.description)) errors.description = uploadingImageMessage;
+  return errors;
+}
+
+export function formsMatch(left: WorkFormState, right: WorkFormState): boolean {
   return (Object.keys(left) as (keyof WorkFormState)[]).every(
     (field) => left[field] === right[field],
   );
@@ -259,6 +295,14 @@ export function reduceWorkEditorState(
   state: WorkEditorState,
   event: WorkEditorEvent,
 ): WorkEditorState {
+  if (event.type === "merge") {
+    const { baseline, form } = event;
+    return { baseline, form, status: formsMatch(form, baseline) ? "clean" : "dirty", error: null };
+  }
+  if (event.type === "draft" || event.type === "restore-draft") {
+    if (state.status === "saving" || (event.type === "restore-draft" && state.status !== "clean")) return state;
+    return { form: event.form, baseline: event.form, status: "clean", error: null };
+  }
   if (event.type === "field") {
     if (state.status === "saving") return state;
     const form = { ...state.form, [event.field]: event.value } as WorkFormState;

@@ -1,22 +1,24 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 
 type ToastKind = "error" | "info" | "success";
+type ToastId = number | string;
 interface Toast {
-  id: number;
+  id: ToastId;
   kind: ToastKind;
   message: string;
   exiting?: boolean;
 }
 interface Ctx {
-  toast: (msg: string, kind?: ToastKind) => void;
-  error: (msg: string) => void;
-  success: (msg: string) => void;
+  toast: (msg: string, kind?: ToastKind, operation?: string) => void;
+  error: (msg: string, operation?: string) => void;
+  success: (msg: string, operation?: string) => void;
+  dismiss: (operation: string) => void;
 }
 
-const ToastCtx = createContext<Ctx>({ toast: () => {}, error: () => {}, success: () => {} });
+const ToastCtx = createContext<Ctx>({ toast: () => {}, error: () => {}, success: () => {}, dismiss: () => {} });
 
 const TOAST_DURATION_MS = 3500;
 const TOAST_EXIT_MS = 180;
@@ -25,10 +27,10 @@ let nextId = 1;
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const timeouts = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
-  const exitTimeouts = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  const timeouts = useRef<Map<ToastId, ReturnType<typeof setTimeout>>>(new Map());
+  const exitTimeouts = useRef<Map<ToastId, ReturnType<typeof setTimeout>>>(new Map());
 
-  const remove = useCallback((id: number) => {
+  const remove = useCallback((id: ToastId) => {
     const t = timeouts.current.get(id);
     if (t) {
       clearTimeout(t);
@@ -44,15 +46,26 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     exitTimeouts.current.set(id, exitTimer);
   }, []);
 
-  const toast = useCallback((message: string, kind: ToastKind = "info") => {
-    const id = nextId++;
-    setToasts((prev) => [...prev, { id, kind, message }]);
+  const toast = useCallback((message: string, kind: ToastKind = "info", operation?: string) => {
+    // Retrying the same operation replaces its last result, even mid-dismissal.
+    const id = operation ? "operation:" + operation : nextId++;
+    clearTimeout(timeouts.current.get(id));
+    clearTimeout(exitTimeouts.current.get(id));
+    exitTimeouts.current.delete(id);
+    setToasts((prev) => [...prev.filter((item) => item.id !== id), { id, kind, message }]);
     const t = setTimeout(() => remove(id), TOAST_DURATION_MS);
     timeouts.current.set(id, t);
   }, [remove]);
 
-  const error = useCallback((m: string) => toast(m, "error"), [toast]);
-  const success = useCallback((m: string) => toast(m, "success"), [toast]);
+  const value = useMemo<Ctx>(() => ({
+    toast,
+    error: (message, operation) => toast(message, "error", operation),
+    success: (message, operation) => toast(message, "success", operation),
+    dismiss: (operation) => {
+      const id = "operation:" + operation;
+      if (timeouts.current.has(id)) remove(id);
+    },
+  }), [toast, remove]);
 
   useEffect(() => {
     const activeTimeouts = timeouts.current;
@@ -64,9 +77,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <ToastCtx.Provider value={{ toast, error, success }}>
+    <ToastCtx.Provider value={value}>
       {children}
-      <div className="fixed top-4 right-4 z-[10001] flex flex-col items-end gap-2 pointer-events-none">
+      <div data-toast-region className="fixed top-4 right-4 z-[10001] flex flex-col items-end gap-2 pointer-events-none">
         {toasts.map((t) => {
           const Icon = t.kind === "error" ? AlertCircle : t.kind === "success" ? CheckCircle2 : Info;
           return (

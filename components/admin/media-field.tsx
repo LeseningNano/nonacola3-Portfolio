@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CirclePlay, File, ImageOff, Link2, Play, VideoOff } from "lucide-react";
-import { ADMIN_MORPH_TRANSITION, ADMIN_SPRING } from "@/components/admin/admin-motion";
+import { CirclePlay, File, ImageOff, Link2, Play, RotateCw, VideoOff } from "lucide-react";
+import { ADMIN_SPRING } from "@/components/admin/admin-motion";
 import { MediaPickerDialog } from "@/components/admin/media-picker";
+import { FieldError, fieldFeedback } from "@/components/admin/editor-feedback";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { describeMediaSource, type MediaSource } from "@/lib/admin-media-source";
@@ -20,11 +21,12 @@ export type MediaFieldProps = {
   label: string;
   kind: MediaKind;
   value: string;
-  onChange: (url: string) => void;
+  onChange: (url: string, source?: "library") => void;
   accept?: string;
   optional?: boolean;
   allowEmbed?: boolean;
   disabled?: boolean;
+  error?: string;
   size?: "compact" | "large";
   badge?: ReactNode;
   description?: ReactNode;
@@ -50,6 +52,7 @@ export function MediaField({
   optional = false,
   allowEmbed = false,
   disabled = false,
+  error,
   size = "compact",
   badge,
   description,
@@ -66,7 +69,7 @@ export function MediaField({
   const pickLabel = value ? "更换" : "从媒体库选择";
 
   return (
-    <div className="min-w-0 space-y-1.5">
+    <div className="@container min-w-0 space-y-1.5">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span id={labelId} className="text-xs text-admin-fg-2">{label}</span>
         {badge}
@@ -74,17 +77,17 @@ export function MediaField({
       <div
         className={cn(
           "grid min-w-0 items-center gap-3 rounded-md bg-admin-panel p-2",
-          large ? "sm:grid-cols-[12.5rem_minmax(0,1fr)] sm:gap-4" : "grid-cols-[8rem_minmax(0,1fr)]",
+          large ? "@lg:grid-cols-[12.5rem_minmax(0,1fr)] @lg:gap-4" : "@xs:grid-cols-[7rem_minmax(0,1fr)] @md:grid-cols-[8rem_minmax(0,1fr)]",
         )}
       >
-        <MediaPreview source={source} url={value} kind={kind} poster={previewPoster} large={large} />
+        <MediaPreview key={value} source={source} url={value} kind={kind} poster={previewPoster} large={large} />
         <div className="min-w-0 space-y-2">
           <div className="min-w-0">
             <p className="truncate font-admin-mono text-xs text-admin-fg" title={source.kind === "bilibili" || source.kind === "youtube" || source.kind === "empty" ? undefined : value}>{source.name}</p>
             {description ?? (source.detail ? <p className="text-xs text-admin-fg-3">{source.detail}</p> : null)}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button type="button" size="sm" variant="outline" disabled={disabled} aria-label={`${pickLabel}（${label}）`} onClick={() => setPickerOpen(true)}>
+            <Button id={id} {...fieldFeedback(id, error)} type="button" size="sm" variant="outline" disabled={disabled} aria-label={`${pickLabel}（${label}）`} onClick={() => setPickerOpen(true)}>
               {pickLabel}
             </Button>
             <Button
@@ -116,6 +119,7 @@ export function MediaField({
               >
                 <Input
                   id={urlId}
+                  {...fieldFeedback(id, error)}
                   aria-labelledby={labelId}
                   type="url"
                   value={value}
@@ -129,6 +133,7 @@ export function MediaField({
           </AnimatePresence>
         </div>
       </div>
+      <FieldError id={id} message={error} />
       <MediaPickerDialog
         kind={kind}
         accept={accept}
@@ -137,7 +142,7 @@ export function MediaField({
         onOpenChange={setPickerOpen}
         value={value}
         onSelect={(url) => {
-          onChange(url);
+          onChange(url, "library");
           setPickerOpen(false);
         }}
       />
@@ -146,7 +151,21 @@ export function MediaField({
 }
 
 function MediaPreview({ source, url, kind, poster, large }: { source: MediaSource; url: string; kind: MediaKind; poster?: string; large: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const onError = useCallback(() => setFailed(true), []);
+  const checkImage = useCallback((image: HTMLImageElement | null) => {
+    if (image?.complete && !image.naturalWidth) onError();
+  }, [onError]);
   const frame = "relative grid aspect-video w-full place-items-center overflow-hidden rounded-[3px] bg-admin-raised";
+
+  if (failed) {
+    return (
+      <button type="button" className={cn(frame, "text-xs text-admin-fg-2 hover:text-admin-fg")}
+        title="预览加载失败，请检查地址或重试" onClick={() => setFailed(false)}>
+        <span className="inline-flex items-center gap-1.5"><RotateCw aria-hidden="true" className="size-3.5" />重试预览</span>
+      </button>
+    );
+  }
 
   if (source.kind === "empty") {
     const Icon = kind === "image" ? ImageOff : VideoOff;
@@ -165,24 +184,13 @@ function MediaPreview({ source, url, kind, poster, large }: { source: MediaSourc
   if (isImageFile) {
     return (
       <div className={frame}>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.img
-            key={url}
-            src={url}
-            alt=""
-            initial={{ opacity: 0, scale: 1.03, filter: "blur(3px)" }}
-            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-            exit={{ opacity: 0 }}
-            transition={ADMIN_MORPH_TRANSITION}
-            className="size-full object-cover"
-          />
-        </AnimatePresence>
+        <motion.img ref={checkImage} src={url} alt="" onError={onError} className="size-full object-cover" />
       </div>
     );
   }
 
   if (isVideoFile) {
-    return <VideoPreview url={url} poster={poster} large={large} className={frame} />;
+    return <VideoPreview url={url} poster={poster} large={large} className={frame} onError={onError} />;
   }
 
   if (source.kind === "bilibili") {
@@ -193,26 +201,36 @@ function MediaPreview({ source, url, kind, poster, large }: { source: MediaSourc
   return <div className={frame}><Icon aria-hidden="true" className="size-5 text-admin-fg-3" /></div>;
 }
 
-function VideoPreview({ url, poster, large, className }: { url: string; poster?: string; large: boolean; className: string }) {
+function VideoPreview({ url, poster, large, className, onError }: {
+  url: string; poster?: string; large: boolean; className: string; onError: () => void;
+}) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState("");
+  const attachVideo = useCallback((video: HTMLVideoElement | null) => {
+    videoRef.current = video;
+    // The browser can finish preloading the server-rendered media before hydration.
+    if (video?.error) onError();
+    else if (video?.readyState) setDuration(formatMediaDuration(video.duration));
+  }, [onError]);
 
   function play() {
-    setPlaying(true);
-    void videoRef.current?.play().catch(() => undefined);
+    void videoRef.current?.play().catch(() => setPlaying(false));
   }
 
   return (
     <div className={className}>
       <video
-        ref={videoRef}
+        ref={attachVideo}
         src={url}
         poster={poster}
         muted
         playsInline
         preload="metadata"
         controls={large && playing}
+        onPlay={() => setPlaying(true)}
+        onEnded={() => setPlaying(false)}
+        onError={onError}
         onLoadedMetadata={(event) => setDuration(formatMediaDuration(event.currentTarget.duration))}
         className="size-full object-cover"
       />

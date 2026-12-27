@@ -154,7 +154,7 @@ export function AdminConfirmDeleteButton({
                 setConfirming(false);
                 onConfirm();
               }}
-              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2 text-xs font-medium text-white shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50"
+              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2 text-xs font-medium text-admin-danger-fg shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50"
             >
               <Check aria-hidden="true" className="size-3" />
               {confirmLabel}
