@@ -76,7 +76,7 @@ export function MediaField({
       </div>
       <div
         className={cn(
-          "grid min-w-0 items-center gap-3 rounded-md bg-admin-panel p-2",
+          "grid min-w-0 items-center gap-3 rounded-lg border border-admin-line bg-admin-panel p-3",
           large ? "@lg:grid-cols-[12.5rem_minmax(0,1fr)] @lg:gap-4" : "@xs:grid-cols-[7rem_minmax(0,1fr)] @md:grid-cols-[8rem_minmax(0,1fr)]",
         )}
       >
@@ -126,7 +126,7 @@ export function MediaField({
                   disabled={disabled}
                   placeholder={allowEmbed ? "粘贴 Bilibili / YouTube 链接或文件地址" : "https://…"}
                   onChange={(event) => onChange(event.target.value)}
-                  className="h-8 font-admin-mono text-xs md:text-xs"
+                  className="font-admin-mono sm:text-xs md:text-xs"
                 />
               </motion.div>
             ) : null}
@@ -156,11 +156,11 @@ function MediaPreview({ source, url, kind, poster, large }: { source: MediaSourc
   const checkImage = useCallback((image: HTMLImageElement | null) => {
     if (image?.complete && !image.naturalWidth) onError();
   }, [onError]);
-  const frame = "relative grid aspect-video w-full place-items-center overflow-hidden rounded-[3px] bg-admin-raised";
+  const frame = "relative grid aspect-video w-full place-items-center overflow-hidden rounded-lg bg-admin-raised";
 
   if (failed) {
     return (
-      <button type="button" className={cn(frame, "text-xs text-admin-fg-2 hover:text-admin-fg")}
+      <button type="button" className={cn(frame, "admin-compact text-admin-fg-2 hover:text-admin-fg")}
         title="预览加载失败，请检查地址或重试" onClick={() => setFailed(false)}>
         <span className="inline-flex items-center gap-1.5"><RotateCw aria-hidden="true" className="size-3.5" />重试预览</span>
       </button>
@@ -242,7 +242,7 @@ function VideoPreview({ url, poster, large, className, onError }: {
             aria-label="播放预览"
             className="absolute inset-0 grid place-items-center bg-black/20 text-white transition-colors hover:bg-black/35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-admin-accent"
           >
-            <Play aria-hidden="true" className="size-6" />
+            <Play aria-hidden="true" className="size-4" />
           </button>
           {duration ? <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded-[3px] bg-black/70 px-1 font-admin-mono text-xs text-white">{duration}</span> : null}
         </>

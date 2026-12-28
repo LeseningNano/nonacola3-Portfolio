@@ -20,25 +20,25 @@ export function WorkArchive({ groups }: WorkArchiveProps) {
               <li key={work.id}>
                 <IntentPrefetchLink
                   href={`/works/${work.id}`}
-                  className="row-sweep group grid min-h-14 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-neutral-800 px-2 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:grid-cols-[3rem_minmax(0,1fr)_minmax(10rem,0.35fr)_auto]"
+                  className="row-sweep group grid wrap-anywhere min-h-14 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 border-t border-portfolio-line px-2 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white md:grid-cols-[3rem_minmax(0,1fr)_minmax(10rem,0.35fr)_auto]"
                 >
-                  <span className="text-xs tabular-nums text-neutral-500">
+                  <span className="text-xs tabular-nums text-portfolio-muted">
                     {String(sequence).padStart(2, "0")}
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm text-neutral-200 transition-colors group-hover:text-white md:text-base">
                       {work.title}
                     </span>
-                    <span className="mt-1 block text-xs text-neutral-500 md:hidden">
+                    <span className="mt-1 block text-xs text-portfolio-muted md:hidden">
                       {work.category}
                     </span>
                   </span>
-                  <span className="hidden text-sm text-neutral-500 md:block">
+                  <span className="hidden text-sm text-portfolio-muted md:block">
                     {work.category}
                   </span>
                   <span
                     aria-hidden="true"
-                    className="text-neutral-500 transition-[transform,color] duration-300 motion-reduce:transition-none group-hover:translate-x-1 group-hover:text-white"
+                    className="text-portfolio-muted transition-[transform,color] duration-300 motion-reduce:transition-none group-hover:translate-x-1 group-hover:text-white"
                   >
                     ↗
                   </span>

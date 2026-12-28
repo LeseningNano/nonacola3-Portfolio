@@ -156,7 +156,7 @@ function WorkbenchNavigation({
     <nav aria-label="管理员导航" className="flex flex-col gap-5">
       {ADMIN_NAV_GROUPS.map((group) => (
         <section key={group.label} aria-label={group.label} className="flex flex-col gap-1">
-          <h2 className="mb-1 px-2.5 font-admin-mono text-[11px] tracking-wider text-admin-fg-3">
+          <h2 className="mb-1 px-3 font-admin-mono text-xs tracking-wider text-admin-fg-3">
             {group.label}
           </h2>
           {group.items.map((item) => {
@@ -187,7 +187,7 @@ function WorkbenchNavigation({
                   onNavigate?.();
                 }}
                 className={cn(
-                  "relative flex h-9 items-center justify-between gap-2.5 max-md:h-[var(--ui-touch)] rounded-lg px-2.5 text-[13px] font-medium transition-[color,transform] duration-150 active:scale-[0.985]",
+                  "relative flex h-9 items-center justify-between gap-2.5 max-md:h-[var(--ui-touch)] rounded-lg px-3 admin-compact font-medium transition-[color,transform] duration-150 active:scale-[0.985]",
                   focusRing,
                   isActive
                     ? "text-admin-selected-fg"
@@ -206,7 +206,7 @@ function WorkbenchNavigation({
                   <Icon
                     aria-hidden="true"
                     className={cn(
-                      "size-4 transition-colors duration-150",
+                      "size-3.5 transition-colors duration-150",
                       isActive ? "text-admin-accent" : "text-admin-fg-3",
                     )}
                   />
@@ -216,7 +216,7 @@ function WorkbenchNavigation({
                   <AdminRollingNumber
                     value={count}
                     className={cn(
-                      "relative z-10 font-admin-mono text-[11px]",
+                      "relative z-10 font-admin-mono text-xs",
                       isActive ? "text-admin-fg-2" : "text-admin-fg-3",
                     )}
                   />
@@ -256,7 +256,7 @@ function WorkbenchAccountFooter({ userName }: { userName?: string | null }) {
         onClick={toggleTheme}
         aria-label={theme === "dark" ? "切换到浅色主题" : "切换到深色主题"}
         className={cn(
-          "flex h-9 w-full items-center justify-between rounded-lg max-md:h-[var(--ui-touch)] px-2.5 text-xs font-medium text-admin-fg-2 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.985]",
+          "flex h-9 w-full items-center justify-between rounded-lg max-md:h-[var(--ui-touch)] px-3 admin-compact font-medium text-admin-fg-2 transition-[background-color,color,transform] duration-150 hover:bg-admin-raised hover:text-admin-fg active:scale-[0.985]",
           focusRing,
         )}
       >
@@ -288,7 +288,7 @@ function WorkbenchAccountFooter({ userName }: { userName?: string | null }) {
           </AnimatePresence>
           <span>{theme === "dark" ? "深色工作台" : "浅色工作台"}</span>
         </span>
-        <span className="font-admin-mono text-[10px] text-admin-fg-3">
+        <span className="font-admin-mono text-xs text-admin-fg-3">
           {theme === "dark" ? "DARK" : "LIGHT"}
         </span>
       </button>
@@ -479,11 +479,11 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
             aria-label="打开管理员导航"
             className={`grid size-[var(--ui-touch)] place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
           >
-            <Menu aria-hidden="true" className="size-5" />
+            <Menu aria-hidden="true" className="size-4" />
           </DialogTrigger>
           <DialogContent
             showCloseButton={false}
-            className="inset-y-0 left-0 h-dvh grid-rows-[auto_minmax(min-content,1fr)_auto] content-start w-[min(20rem,calc(100%-3rem))] max-w-none overflow-y-auto overscroll-contain translate-x-0 translate-y-0 rounded-none border-r border-admin-line bg-admin-panel px-3 py-5 text-admin-fg ring-0 sm:max-w-none"
+            className="inset-y-0 left-0 h-dvh grid-rows-[auto_minmax(min-content,1fr)_auto] content-start w-[min(20rem,calc(100%-3rem))] max-w-none overflow-y-auto overscroll-contain translate-x-0 translate-y-0 rounded-none border-0 border-r border-admin-line bg-admin-panel px-3 py-5 text-admin-fg ring-0 sm:max-w-none"
           >
             <div className="flex items-center justify-between px-2">
               <DialogTitle className="font-pixel text-[1.25rem] leading-none text-admin-fg">
@@ -493,7 +493,7 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
                 aria-label="关闭管理员导航"
                 className={`grid size-[var(--ui-touch)] place-items-center rounded-md text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg ${focusRing}`}
               >
-                <X aria-hidden="true" className="size-5" />
+                <X aria-hidden="true" className="size-4" />
               </DialogClose>
             </div>
             <WorkbenchNavigation
@@ -520,7 +520,7 @@ function WorkbenchFrame({ userName, children }: { userName?: string | null; chil
           if (!open) cancelPendingLeave();
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl bg-admin-panel text-admin-fg ring-admin-line sm:max-w-sm">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-admin-panel text-admin-fg sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{pendingLeave?.title ?? "放弃未保存的更改？"}</DialogTitle>
             <DialogDescription>

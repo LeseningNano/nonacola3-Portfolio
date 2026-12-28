@@ -4,6 +4,7 @@ import { AdminFormSection } from "@/components/admin/admin-form-section";
 import { FieldError, fieldFeedback } from "@/components/admin/editor-feedback";
 import { usePostEditor } from "@/components/admin/post-editor";
 import { AdminStatus } from "@/components/admin/admin-status";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PostItem } from "@/lib/types";
 
@@ -11,7 +12,7 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
   const { state, dispatch, saving, header, errorFor } = usePostEditor("short", initialPost);
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-6">
       {header}
 
       <div className="grid min-w-0 items-start gap-7 lg:grid-cols-12">
@@ -28,7 +29,7 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
                 rows={10}
                 value={state.body}
                 onChange={(event) => dispatch({ type: "field", field: "body", value: event.target.value })}
-                className="min-h-60 w-full rounded-lg border border-input bg-admin-raised px-3.5 py-3 text-base leading-7 text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
+                className="min-h-60 w-full rounded-lg border border-input bg-admin-raised p-3 text-base leading-7 text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
                 placeholder="写下此刻的动态…"
               />
               <FieldError id="short-post-body" message={errorFor("body")} />
@@ -37,12 +38,11 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
           <AdminFormSection index="02" title="标签" description="可选，用于归类这条动态">
             <div className="max-w-sm space-y-1.5">
               <Label htmlFor="short-post-tag" className="text-xs text-admin-fg-2">标签（可选）</Label>
-              <input
+              <Input
                 id="short-post-tag"
                 {...fieldFeedback("short-post-tag", errorFor("tag"))}
                 value={state.tag}
                 onChange={(event) => dispatch({ type: "field", field: "tag", value: event.target.value })}
-                className="h-10 w-full rounded-lg sm:h-9 border border-input bg-admin-raised px-3 text-[13px] text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent"
                 placeholder="例如：日常"
               />
               <FieldError id="short-post-tag" message={errorFor("tag")} />
@@ -51,7 +51,7 @@ export function ShortPostEditor({ initialPost }: { initialPost?: PostItem }) {
         </fieldset>
 
         <aside className="min-w-0 lg:sticky lg:top-24 lg:col-span-5">
-          <div className="admin-surface space-y-3 rounded-xl p-4">
+          <div className="admin-surface admin-panel-body space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-xs font-medium text-admin-fg-2">首页 News 面板实时预览</h2>
               <AdminStatus tone={state.intendedPublished ? "published" : "draft"}>

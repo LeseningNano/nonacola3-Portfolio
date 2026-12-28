@@ -129,7 +129,8 @@ async function renderHud(overrides: Partial<HomeHudProps> = {}) {
 
 test("HomeHud prerenders the viewport, black fade-in veil, non-selectable HUD, left title+actions, and right stack", async () => {
   const markup = await renderHud();
-  assert.match(markup, /<main[^>]*select-none[^>]*min-h-\[100dvh\]|<main[^>]*min-h-\[100dvh\][^\"]*select-none[^\"]*md:h-screen md:overflow-hidden/);
+  assert.match(markup, /<main[^>]*select-none[^>]*min-h-\[100dvh\]|<main[^>]*min-h-\[100dvh\][^\"]*select-none[^\"]*md:h-dvh md:overflow-hidden/);
+  assert.match(markup, /class="hud-feed md:overflow-y-auto"/);
   assert.match(markup, /data-hud-intro-veil="true"[^>]*hud-black-fade-in/);
   assert.match(markup, /env\(safe-area-inset-top\)/);
   assert.match(markup, /<h1[^>]*whitespace-nowrap[^>]*clamp\([^)]*\)[^>]*>nonacola3<\/h1>/);

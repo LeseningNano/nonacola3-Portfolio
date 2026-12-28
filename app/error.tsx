@@ -19,8 +19,8 @@ export default function Error({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center px-6">
-      <div className="max-w-md text-center">
+    <main className="portfolio-detail flex min-h-screen items-center justify-center bg-[var(--portfolio-canvas)]">
+      <div className="min-w-0 max-w-md text-center wrap-anywhere">
         <h1 className="text-3xl font-normal tracking-tight text-white mb-4" style={{ fontFamily: "var(--font-bitcount)" }}>
           出错了。
         </h1>
@@ -29,11 +29,11 @@ export default function Error({
         </p>
         <button
           onClick={unstable_retry}
-          className="inline-flex items-center gap-2 text-sm text-neutral-300 hover:text-white border border-neutral-400 hover:border-white px-5 py-2.5 transition-all duration-300"
+          className="portfolio-action"
         >
           重试
         </button>
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { ReturnLink } from "@/components/scroll-memory";
+import { ReturnLink, useReturnSource } from "@/components/scroll-memory";
 
 export function NewsReturnLinkView({ from, className }: { from: string | null; className?: string }) {
   const fromArchive = from === "news";
@@ -18,5 +17,6 @@ export function NewsReturnLinkView({ from, className }: { from: string | null; c
 }
 
 export function NewsReturnLink({ className }: { className?: string }) {
-  return <NewsReturnLinkView from={useSearchParams().get("from")} className={className} />;
+  const from = useReturnSource();
+  return <NewsReturnLinkView from={from} className={className} />;
 }

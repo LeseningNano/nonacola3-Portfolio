@@ -154,9 +154,9 @@ export function AdminConfirmDeleteButton({
                 setConfirming(false);
                 onConfirm();
               }}
-              className="inline-flex h-7 items-center gap-1 rounded-sm bg-admin-danger px-2 text-xs font-medium text-admin-danger-fg shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50"
+              className="inline-flex h-[var(--ui-control)] max-sm:h-[var(--ui-touch)] items-center gap-1 rounded-lg bg-admin-danger px-2 admin-compact font-medium text-admin-danger-fg shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50"
             >
-              <Check aria-hidden="true" className="size-3" />
+              <Check aria-hidden="true" className="size-3.5" />
               {confirmLabel}
             </button>
             <button
@@ -164,9 +164,9 @@ export function AdminConfirmDeleteButton({
               aria-label="取消删除"
               title="取消"
               onClick={() => setConfirming(false)}
-              className="grid size-7 place-items-center rounded-sm text-admin-fg-3 transition-[background-color,color,transform] hover:bg-admin-selected hover:text-admin-fg active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent"
+              className="grid size-[var(--ui-control)] max-sm:size-[var(--ui-touch)] place-items-center rounded-lg text-admin-fg-3 transition-[background-color,color,transform] hover:bg-admin-selected hover:text-admin-fg active:scale-[0.95] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent"
             >
-              <X aria-hidden="true" className="size-3.5" />
+              <X aria-hidden="true" className="size-4" />
             </button>
           </motion.div>
         ) : (
@@ -182,8 +182,8 @@ export function AdminConfirmDeleteButton({
             transition={ADMIN_MORPH_TRANSITION}
             onClick={() => setConfirming(true)}
             className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs font-medium text-admin-danger transition-[background-color,color,transform] hover:bg-admin-danger/10 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50",
-              compact && "size-8 justify-center px-0",
+              "inline-flex h-[var(--ui-control)] max-sm:h-[var(--ui-touch)] items-center gap-1.5 rounded-lg px-2 admin-compact font-medium text-admin-danger transition-[background-color,color,transform] hover:bg-admin-danger/10 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-danger disabled:pointer-events-none disabled:opacity-50",
+              compact && "w-[var(--ui-control)] justify-center px-0 max-sm:w-[var(--ui-touch)] [&_svg]:size-4",
             )}
           >
             {pending ? (
@@ -230,7 +230,7 @@ export function AdminCopyButton({
       aria-label={copied ? "已复制" : ariaLabel}
       title={copied ? "已复制" : ariaLabel}
       className={cn(
-        "inline-flex h-7 items-center gap-1 rounded-sm px-2 text-xs transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent",
+        "inline-flex h-[var(--ui-control)] max-sm:h-[var(--ui-touch)] items-center gap-1 rounded-lg px-2 admin-compact transition-[background-color,color,transform] duration-150 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent",
         copied
           ? "bg-admin-success/15 text-admin-success-text"
           : "text-admin-fg-3 hover:bg-admin-raised hover:text-admin-fg",
@@ -247,7 +247,7 @@ export function AdminCopyButton({
             transition={ADMIN_MORPH_TRANSITION}
             className="inline-flex items-center gap-1"
           >
-            <Check aria-hidden="true" className="size-3" />
+            <Check aria-hidden="true" className="size-3.5" />
             <span>已复制</span>
           </motion.span>
         ) : (
@@ -259,7 +259,7 @@ export function AdminCopyButton({
             transition={ADMIN_MORPH_TRANSITION}
             className="inline-flex items-center gap-1"
           >
-            <Copy aria-hidden="true" className="size-3" />
+            <Copy aria-hidden="true" className="size-3.5" />
             <span>复制</span>
           </motion.span>
         )}

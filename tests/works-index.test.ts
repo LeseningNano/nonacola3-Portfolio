@@ -193,7 +193,7 @@ test("works page keeps static data loading and scopes the language provider", ()
   assert.match(source, /revalidate = 86400/);
   assert.match(source, /<WorksLanguageProvider>/);
   assert.match(source, /<WorksIntro\s+headerAction=\{\s*<div className="shrink-0" data-works-language-toggle="">\s*<WorksLanguageToggle\s*\/>\s*<\/div>\s*\}/);
-  assert.match(source, /md:pt-24/);
+  assert.match(source, /<main className="portfolio-works-frame pt-24">/);
   assert.match(source, /showreel\?\.showreelUrl\?\.trim\(\)/);
   assert.match(source, /<div className="mt-6 md:mt-7">\s*<ShowreelFeature/);
   assert.doesNotMatch(source, /cookies\(/);

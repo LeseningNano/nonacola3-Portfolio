@@ -51,11 +51,18 @@
 :root {
   /* nonacola3 — DESIGN.md. Existing Tailwind spacing, type and breakpoints remain canonical. */
   --portfolio-canvas: #0a0a0a;
+  --portfolio-line: #262626;
+  --portfolio-muted: #949494;
   --hud-canvas: #080809;
   --ui-works-max: 1200px;
   --ui-workbench-max: 90rem;
   --admin-sidebar-width: 14rem;
   --ui-title: 1.75rem;
+  --ui-action-text: 0.8125rem;
+  --ui-rule: 1px;
+  --ui-page-gutter: 1.25rem;
+  --ui-footer-gap: 4rem;
+  --ui-panel-inset: 1rem;
   --ui-control: 2rem;
   --ui-field: 2.25rem;
   --ui-touch: 2.75rem;
@@ -132,6 +139,8 @@
 @theme inline {
   --color-admin-canvas: var(--admin-canvas);
   --color-admin-panel: var(--admin-panel);
+  --color-portfolio-muted: var(--portfolio-muted);
+  --color-portfolio-line: var(--portfolio-line);
   --color-admin-raised: var(--admin-raised);
   --color-admin-selected: var(--admin-selected);
   --color-admin-selected-fg: var(--admin-selected-fg);
@@ -265,10 +274,116 @@
   color: #111114;
 }
 
-.admin-surface {
-  background-color: var(--admin-panel);
-  border: 1px solid var(--admin-line);
-  box-shadow: var(--admin-shadow-card);
+@media (min-width: 40rem) {
+  :root {
+    --ui-page-gutter: 2rem;
+    --ui-panel-inset: 1.25rem;
+  }
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --ui-page-gutter: 3rem;
+    --ui-footer-gap: 6rem;
+  }
+}
+
+@layer components {
+  .admin-surface {
+    background-color: var(--admin-panel);
+    border: var(--ui-rule) solid var(--admin-line);
+    border-radius: var(--ui-panel-radius);
+    box-shadow: var(--admin-shadow-card);
+  }
+
+  .admin-panel-body {
+    padding: var(--ui-panel-inset);
+  }
+
+  .admin-compact {
+    font-size: var(--ui-action-text);
+    line-height: 1.25rem;
+  }
+
+  /* Keep the separator straight and aligned with the content even on rounded hover rows. */
+  .admin-list-rows > li {
+    --row-inset: 0.75rem;
+    position: relative;
+    padding: var(--row-inset);
+  }
+
+  .admin-list-rows > li + li::before {
+    content: "";
+    position: absolute;
+    inset: 0 var(--row-inset) auto;
+    border-top: var(--ui-rule) solid var(--admin-line);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-site-notice] {
+      transition: grid-template-rows 350ms var(--ease-menu), opacity 150ms ease 300ms;
+    }
+  }
+
+  .hud-stage {
+    @apply md:py-12 2xl:pb-14 min-[2000px]:pb-16;
+  }
+
+  .hud-stack,
+  .hud-feed {
+    @apply flex min-h-0 flex-col md:overscroll-contain md:scroll-py-1;
+    scrollbar-width: thin;
+  }
+
+  .hud-stack {
+    @apply gap-2.5 md:overflow-y-auto 2xl:gap-3 min-[2000px]:gap-3.5;
+  }
+
+  .hud-feed {
+    gap: inherit;
+  }
+
+  .hud-feed > *,
+  .hud-stack > :last-child {
+    flex-shrink: 0;
+  }
+
+  .hud-panel {
+    @apply border border-white/15 bg-[#0a0a0d]/72 px-3 backdrop-blur-md md:px-3.5 2xl:px-4 min-[2000px]:px-5;
+  }
+
+  .hud-panel-body {
+    @apply py-2.5 md:py-3 2xl:py-3.5 min-[2000px]:py-4;
+  }
+
+  @media (min-width: 48rem) and (max-height: 31rem) {
+    .hud-stage {
+      padding-block: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-bottom));
+    }
+
+    .hud-panel-body {
+      padding-block: 0.5rem;
+    }
+
+    .hud-stack {
+      gap: 0.5rem;
+    }
+  }
+
+  .portfolio-works-frame {
+    max-width: var(--ui-works-max);
+    margin-inline: auto;
+    padding-inline: var(--ui-page-gutter);
+  }
+
+  .portfolio-detail {
+    padding: 6rem var(--ui-page-gutter) var(--ui-footer-gap);
+  }
+
+  .portfolio-action {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 border border-neutral-500 px-4 py-2 text-sm text-neutral-300 transition-colors hover:border-white hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white;
+  }
 }
 
 .admin-pill-active {
@@ -281,6 +396,7 @@
    图片 / 视频按出现顺序编号，图注前显示等宽的 FIG. 01 */
 .article-prose {
   font-family: Inter, "Inter Fallback", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  overflow-wrap: anywhere;
   counter-reset: article-figure;
 }
 .article-prose figure {
@@ -292,7 +408,11 @@
   font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font-size: 11px;
   letter-spacing: 0.14em;
-  color: #737373;
+  color: var(--portfolio-muted);
+}
+
+html:has(dialog[data-modal][open]) {
+  overflow: hidden;
 }
 
 /* 后台骨架屏延迟显示：后台页面每次都查（新加坡的）数据库，切换时 Next 会先渲染
@@ -314,6 +434,13 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  :where(a[href], button, summary):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  :where([data-admin-theme], [data-slot="dialog-content"]) :where(a[href], button, summary):focus-visible {
+    outline-color: var(--admin-accent);
   }
   body {
     @apply bg-background text-foreground;
@@ -338,7 +465,7 @@ body::after {
 
 @layer utilities {
   /* 触摸端（<769px）启用原生平滑滚动，补齐桌面 lerp 滚动在移动端的缺失 */
-  @media (max-width: 768px) {
+  @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
     html {
       scroll-behavior: smooth;
     }

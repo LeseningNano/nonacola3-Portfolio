@@ -53,8 +53,8 @@ function isGallery(node: Element | undefined): boolean {
 function MediaFigure({ caption, children }: { caption?: string; children: ReactNode }) {
   return (
     <figure className="my-10">
-      <div className="flex justify-center border border-neutral-800 bg-neutral-900/40">{children}</div>
-      <figcaption className="mt-3 text-[13px] leading-relaxed text-neutral-500">{caption}</figcaption>
+      <div className="flex justify-center border border-portfolio-line bg-neutral-900/40">{children}</div>
+      <figcaption className="mt-3 text-[13px] leading-relaxed text-portfolio-muted">{caption}</figcaption>
     </figure>
   );
 }
@@ -83,16 +83,23 @@ export function MarkdownBody({ content }: { content: string }) {
             ),
           strong: (p) => <strong className="font-semibold text-white" {...withoutNode(p)} />,
           a: (p) => <a className="text-white underline decoration-neutral-600 underline-offset-4 transition-colors hover:decoration-white" target="_blank" rel="noopener noreferrer" {...withoutNode(p)} />,
-          ul: (p) => <ul className="mb-[1.1em] list-outside list-disc space-y-[0.4em] pl-5 marker:text-neutral-600" {...withoutNode(p)} />,
-          ol: (p) => <ol className="mb-[1.1em] list-outside list-decimal space-y-[0.4em] pl-5 marker:text-neutral-600" {...withoutNode(p)} />,
+          ul: (p) => <ul className="mb-[1.1em] list-outside list-disc space-y-[0.4em] pl-5 marker:text-portfolio-muted" {...withoutNode(p)} />,
+          ol: (p) => <ol className="mb-[1.1em] list-outside list-decimal space-y-[0.4em] pl-5 marker:text-portfolio-muted" {...withoutNode(p)} />,
+          table: (p) => (
+            <div className="my-8 overflow-x-auto border border-portfolio-line">
+              <table className="w-full text-left wrap-normal" {...withoutNode(p)} />
+            </div>
+          ),
+          th: (p) => <th className="bg-neutral-900 px-3 py-2 text-left text-white" {...withoutNode(p)} />,
+          td: (p) => <td className="border-t border-portfolio-line px-3 py-2" {...withoutNode(p)} />,
           blockquote: (p) => <blockquote className="my-8 border-l-2 border-neutral-700 pl-5 text-neutral-400" {...withoutNode(p)} />,
           code: ({ className, children, ...p }) => (
             <code className={`bg-neutral-800 px-1.5 py-0.5 text-sm ${className ?? ""}`} {...withoutNode(p)}>
               {children}
             </code>
           ),
-          pre: (p) => <pre className="my-8 overflow-x-auto border border-neutral-800 bg-neutral-900 p-4 text-sm leading-relaxed" {...withoutNode(p)} />,
-          hr: () => <hr className="my-12 border-neutral-800" />,
+          pre: (p) => <pre className="my-8 overflow-x-auto border border-portfolio-line bg-neutral-900 p-4 text-sm leading-relaxed" {...withoutNode(p)} />,
+          hr: () => <hr className="my-12 border-portfolio-line" />,
           img: ({ alt, title, src, width, height }) => (
             <MediaFigure caption={title ?? alt ?? undefined}>
               <MarkdownImageLightbox src={typeof src === "string" ? src : ""} alt={alt ?? ""} title={title} width={width} height={height} />

@@ -21,9 +21,9 @@ export function AdminEditorHeader({
   children: ReactNode;
 }) {
   return (
-    <header className="admin-surface sticky top-14 z-20 flex flex-col gap-2 rounded-xl p-2.5 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3 md:top-3">
+    <header className="admin-surface sticky top-14 z-20 flex flex-col gap-2 p-3 backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 md:top-3">
       <div className="flex min-w-0 flex-1 items-center gap-2">
-        <Button type="button" variant="ghost" size="icon" disabled={saving} onClick={onBack} aria-label="返回" title="返回" className="size-10 shrink-0 text-admin-fg-2 sm:size-9">
+        <Button type="button" variant="ghost" size="icon" disabled={saving} onClick={onBack} aria-label="返回" title="返回" className="size-[var(--ui-touch)] shrink-0 text-admin-fg-2 sm:size-9">
           <ArrowLeft aria-hidden="true" />
         </Button>
         <div className="min-w-0 flex-1">
@@ -34,7 +34,7 @@ export function AdminEditorHeader({
           <div aria-live="polite"><AdminStatus tone={status.tone}>{status.label}</AdminStatus></div>
         </div>
       </div>
-      <div className="flex items-center justify-end gap-2 max-sm:[&>button]:h-10 max-sm:[&>button:not([aria-label])]:flex-1 sm:[&>button]:h-9">{children}</div>
+      <div className="flex items-center justify-end gap-2 max-sm:[&>button]:h-[var(--ui-touch)] max-sm:[&>button:not([aria-label])]:flex-1 sm:[&>button]:h-9">{children}</div>
     </header>
   );
 }

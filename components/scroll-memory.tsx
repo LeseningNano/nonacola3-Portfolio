@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { SCROLL_CONTAINER_ID } from "@/components/smooth-scroll-container";
 import {
   finishRestore,
@@ -102,6 +103,15 @@ export function BackNavigationFlag() {
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
   return null;
+}
+
+// 路由变化由 useSearchParams 订阅。静态详情页的 HTML 会被各个入口共用，
+// 服务端和水合首帧都用默认入口，接管后再读取当前地址。
+const noSubscription = () => () => {};
+
+export function useReturnSource() {
+  const params = useSearchParams();
+  return useSyncExternalStore(noSubscription, () => params.get("from"), () => null);
 }
 
 // 详情页的「返回」链接：有记录回原位置，没有就回所属板块（首页 works / news），再没有回顶部

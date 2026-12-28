@@ -33,7 +33,8 @@ export function WorksLanguageToggle() {
     <div
       role="group"
       aria-label={copy.language.label}
-      className={`inline-flex items-center transition-opacity duration-700 motion-reduce:transition-none ${
+      inert={!shown}
+      className={`flex items-center transition-opacity duration-700 motion-reduce:transition-none ${
         shown ? "opacity-100" : "opacity-0"
       }`}
     >
@@ -43,12 +44,12 @@ export function WorksLanguageToggle() {
           type="button"
           aria-pressed={locale === option.value}
           onClick={() => setLocale(option.value)}
-          className={`px-3 py-1.5 text-xs tracking-widest transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-            index > 0 ? "border-l border-neutral-700" : ""
+          className={`relative flex min-h-11 min-w-11 items-center justify-center px-3 text-xs tracking-widest transition-colors duration-300 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white motion-reduce:transition-none ${
+            index > 0 ? "before:absolute before:left-0 before:h-4 before:border-l before:border-neutral-700" : ""
           } ${
             locale === option.value
-              ? "text-white"
-              : "text-neutral-500 hover:text-neutral-300"
+              ? "text-white underline underline-offset-4"
+              : "text-portfolio-muted hover:text-neutral-300"
           }`}
         >
           {option.label}

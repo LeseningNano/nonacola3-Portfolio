@@ -54,7 +54,7 @@ export function AdminRowActions({
               disabled={disabled}
               aria-label={`确认删除 ${label}`}
               onClick={onDelete}
-              className="inline-flex h-[var(--ui-touch)] shrink-0 items-center gap-1 rounded-lg bg-admin-danger px-3 text-xs font-medium whitespace-nowrap text-admin-danger-fg transition-[filter,transform] hover:brightness-110 active:scale-[0.97] disabled:opacity-50 sm:h-[var(--ui-control)] sm:px-2.5"
+              className="inline-flex h-[var(--ui-touch)] shrink-0 items-center gap-1 rounded-lg bg-admin-danger px-3 admin-compact font-medium whitespace-nowrap text-admin-danger-fg transition-[filter,transform] hover:brightness-110 active:scale-[0.97] disabled:opacity-50 sm:h-[var(--ui-control)] sm:px-2.5"
             >
               <Check aria-hidden="true" className="size-3.5" />
               确认删除

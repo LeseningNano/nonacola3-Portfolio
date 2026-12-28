@@ -14,6 +14,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { useSettingEditor } from "@/components/admin/setting-editor";
+import { adminSecondaryActionClass } from "@/components/admin/admin-action-styles";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminStatus } from "@/components/admin/admin-status";
 import {
@@ -247,7 +248,7 @@ export function HomeWorkspace() {
     : "截取当前帧为底图";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {review}
       <AdminPageHeader
         title="HOME"
@@ -259,7 +260,7 @@ export function HomeWorkspace() {
               href="/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-sm whitespace-nowrap border border-admin-line-strong bg-admin-raised px-2.5 text-[13px] text-admin-fg transition-colors hover:bg-admin-selected"
+              className={adminSecondaryActionClass}
             >
               <ExternalLink aria-hidden="true" className="size-3.5" />
               <span>打开首页</span>
@@ -300,11 +301,11 @@ export function HomeWorkspace() {
       />
 
       {/* Top: Enlarged 16:9 Cinema Stage Monitor + Frame Scrubber */}
-      <section className="admin-surface min-w-0 space-y-3.5 rounded-xl p-5">
+      <section className="admin-surface admin-panel-body min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h2 className="text-sm font-medium text-admin-fg">实时首页 HUD 氛围预览</h2>
-            <span className="font-admin-mono text-[11px] whitespace-nowrap text-admin-fg-3">16 : 9<span className="hidden sm:inline"> · STAGE</span></span>
+            <span className="font-admin-mono text-xs whitespace-nowrap text-admin-fg-3">16 : 9<span className="hidden sm:inline"> · STAGE</span></span>
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -410,7 +411,7 @@ export function HomeWorkspace() {
 
           {/* Studio Transport & Frame Capture Bar */}
           {previewVideo ? (
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-admin-line bg-admin-panel px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-admin-line bg-admin-panel p-3">
               <Button
                 type="button"
                 size="sm"
@@ -418,12 +419,12 @@ export function HomeWorkspace() {
                 aria-label={stagePlaying ? "暂停预览视频" : "播放预览视频"}
                 disabled={previewError || capturing}
                 onClick={toggleStagePlayback}
-                className="size-10 shrink-0 px-0 sm:size-9"
+                className="size-[var(--ui-touch)] shrink-0 px-0 sm:size-9"
               >
                 {stagePlaying ? (
-                  <Pause aria-hidden="true" className="size-3.5" />
+                  <Pause aria-hidden="true" className="size-4" />
                 ) : (
-                  <Play aria-hidden="true" className="size-3.5" />
+                  <Play aria-hidden="true" className="size-4" />
                 )}
               </Button>
 
@@ -473,7 +474,7 @@ export function HomeWorkspace() {
       </section>
 
       {/* Bottom: Media Configuration (2-column balanced layout) */}
-      <section className="admin-surface min-w-0 space-y-4 rounded-xl p-5">
+      <section className="admin-surface admin-panel-body min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-admin-line pb-3">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <h2 className="text-sm font-medium text-admin-fg">背景媒体配置</h2>
@@ -496,7 +497,7 @@ export function HomeWorkspace() {
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 rounded-lg border border-admin-line bg-admin-raised px-3.5 py-2.5 text-xs leading-relaxed text-admin-fg-2">
+        <div className="flex items-start gap-2.5 rounded-lg border border-admin-line bg-admin-raised p-3 text-xs leading-relaxed text-admin-fg-2">
           <Info aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-admin-accent" />
           <p>
             首页背景需要<strong>静音、无黑边、自动无缝循环播放</strong>，仅支持 R2 媒体库中的直链

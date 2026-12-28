@@ -86,7 +86,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div
               key={t.id}
               role={t.kind === "error" ? "alert" : "status"}
-              className={`pointer-events-auto flex items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm shadow-2xl backdrop-blur-md min-w-[220px] max-w-[400px] ${
+              className={`pointer-events-auto flex items-center gap-3 rounded-[var(--ui-panel-radius)] border py-2 pr-2 pl-4 text-sm shadow-2xl backdrop-blur-md min-w-[220px] max-w-[400px] ${
                 t.exiting ? "animate-toast-out" : "animate-toast-in"
               } ${
                 t.kind === "error"
@@ -106,14 +106,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                       : "text-neutral-400"
                 }`}
               />
-              <span className="min-w-0 flex-1 leading-snug">{t.message}</span>
+              <span className="min-w-0 flex-1 leading-snug wrap-anywhere">{t.message}</span>
               <button
                 type="button"
                 aria-label="关闭通知"
                 onClick={() => remove(t.id)}
-                className="grid size-6 shrink-0 place-items-center rounded-sm text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+                className="grid size-8 shrink-0 place-items-center rounded-lg max-sm:size-[var(--ui-touch)] focus-visible:outline-2 focus-visible:outline-white text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
               >
-                <X aria-hidden="true" className="size-3.5" />
+                <X aria-hidden="true" className="size-4" />
               </button>
             </div>
           );

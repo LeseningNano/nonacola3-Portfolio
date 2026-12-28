@@ -431,7 +431,7 @@ export function MediaPickerDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={!upload.uploading} className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto rounded-xl bg-admin-panel ring-admin-line sm:max-w-3xl">
+      <DialogContent showCloseButton={!upload.uploading} className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto bg-admin-panel ring-admin-line sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>选择{kindLabel}</DialogTitle>
           <DialogDescription>从媒体库选择，或上传新文件。</DialogDescription>
@@ -449,7 +449,7 @@ export function MediaPickerDialog({
               <div
                 role="radiogroup"
                 aria-label="视频上传压缩模式"
-                className="inline-flex items-center rounded-md border border-admin-line bg-admin-canvas p-0.5 text-xs"
+                className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg border border-admin-line bg-admin-raised p-[3px]"
               >
                 {VIDEO_PRESET_ORDER.map((preset) => {
                   const spec = VIDEO_COMPRESSION_PRESETS[preset];
@@ -462,7 +462,7 @@ export function MediaPickerDialog({
                       aria-checked={active}
                       onClick={() => setVideoPreset(preset)}
                       className={cn(
-                        "rounded-[5px] px-2.5 py-1 transition-colors",
+                        "admin-compact h-9 rounded-md px-2.5 transition-colors focus-visible:outline-2 focus-visible:outline-admin-accent sm:h-7",
                         active
                           ? "bg-admin-selected font-medium text-admin-fg"
                           : "text-admin-fg-3 hover:text-admin-fg",
@@ -492,7 +492,7 @@ export function MediaPickerDialog({
                   size="sm"
                   variant="ghost"
                   onClick={upload.cancelUpload}
-                  className="h-7 px-2 text-xs text-admin-fg-2 hover:text-admin-fg"
+                  className="px-2 text-admin-fg-2 hover:text-admin-fg"
                 >
                   <X aria-hidden="true" className="size-3.5" />
                   取消
@@ -502,11 +502,11 @@ export function MediaPickerDialog({
           </div>
 
           {upload.uploading && (upload.statusDetail || transferText) ? (
-            <p className="font-admin-mono text-[11px] text-admin-fg-2">
+            <p className="font-admin-mono text-xs text-admin-fg-2">
               {[upload.statusDetail, transferText].filter(Boolean).join(" · ")}
             </p>
           ) : kind === "video" ? (
-            <p className="flex items-center gap-1.5 text-[11px] text-admin-fg-3">
+            <p className="flex items-center gap-1.5 text-xs text-admin-fg-3">
               <Sparkles aria-hidden="true" className="size-3 shrink-0 text-admin-accent" />
               <span>{activePresetSpec.description}（浏览器本地硬件加速，压缩后更大时自动保留原文件）</span>
             </p>
@@ -518,7 +518,7 @@ export function MediaPickerDialog({
           <div className="min-w-0 flex-1">
             <AdminSearch id={searchId} label="搜索媒体文件" placeholder={`搜索${kindLabel}文件名`} value={query} onChange={setQuery} resultCount={files.length} />
           </div>
-          <Button type="button" variant="outline" size="icon" className="size-10 sm:size-9" aria-label="刷新媒体列表" title="刷新媒体列表" disabled={refreshing || upload.uploading} onClick={() => void loadFiles()}>
+          <Button type="button" variant="outline" size="icon" className="size-[var(--ui-touch)] sm:size-9" aria-label="刷新媒体列表" title="刷新媒体列表" disabled={refreshing || upload.uploading} onClick={() => void loadFiles()}>
             <RefreshCw aria-hidden="true" className={refreshing ? "motion-safe:animate-spin" : ""} />
           </Button>
         </div>
@@ -548,7 +548,7 @@ export function MediaPickerDialog({
                     aria-current={current ? "true" : undefined}
                     onClick={() => { setQuery(""); onSelect(file.url); }}
                     className={cn(
-                      "min-w-0 overflow-hidden rounded-sm bg-admin-raised text-left outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-admin-accent",
+                      "min-w-0 overflow-hidden rounded-lg bg-admin-raised text-left outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-admin-accent",
                       current ? "ring-2 ring-admin-accent" : "ring-1 ring-transparent hover:ring-admin-line-strong",
                     )}
                   >

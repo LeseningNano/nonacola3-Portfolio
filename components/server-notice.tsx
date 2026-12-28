@@ -14,9 +14,15 @@ export function ServerNotice({ notice }: { notice: SiteNoticeValue | null }) {
 }
 
 export function SiteNoticeMessage({ notice }: { notice: SiteNoticeValue }) {
-  const content = <><AlertTriangle className="w-4 h-4 text-white flex-shrink-0" /><p className="text-xs md:text-sm text-neutral-300 leading-relaxed">{notice.text}</p></>;
-  const className = "flex items-center justify-center gap-3 flex-1 min-w-0 text-center hover:text-white transition-colors";
-  if (!notice.href) return <div className={className}>{content}</div>;
+  const content = (
+    <>
+      <AlertTriangle aria-hidden="true" className="size-4 shrink-0 text-white" />
+      <p className="min-w-0 text-xs leading-relaxed wrap-anywhere md:text-sm">{notice.text}</p>
+    </>
+  );
+  const base = "col-start-2 flex min-h-11 min-w-0 items-center justify-center gap-3 py-2 text-center text-neutral-300";
+  if (!notice.href) return <div className={base}>{content}</div>;
+  const className = base + " underline decoration-neutral-500 underline-offset-4 transition-colors hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white";
   if (notice.href.startsWith("/")) return <Link href={notice.href} className={className}>{content}</Link>;
   return <a href={notice.href} target="_blank" rel="noopener noreferrer" className={className}>{content}</a>;
 }
@@ -26,14 +32,21 @@ function ServerNoticeContent({ notice }: { notice: SiteNoticeValue }) {
   const [mounted, setMounted] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const rafRef = useRef(0);
 
   const dismiss = useCallback(() => {
     setClosing(true);
     setExpanded(false);
     sessionStorage.setItem(dismissKey, "1");
-    setTimeout(() => setMounted(false), 500);
   }, [dismissKey]);
+
+  useEffect(() => {
+    if (!closing) return;
+    const timer = setTimeout(() => setMounted(false), 500);
+    return () => clearTimeout(timer);
+  }, [closing]);
 
   // 仅首页显示；等首页开场动画结束（导航栏弹出的同一时刻）再展开，
   // 避免横幅悬在尚未出现的导航栏下方。
@@ -65,37 +78,45 @@ function ServerNoticeContent({ notice }: { notice: SiteNoticeValue }) {
     window.dispatchEvent(
       new CustomEvent("server-notice-open", { detail: { open: true } })
     );
-    const timer = setTimeout(dismiss, AUTO_CLOSE_MS);
     return () => {
-      clearTimeout(timer);
       window.dispatchEvent(
         new CustomEvent("server-notice-open", { detail: { open: false } })
       );
     };
-  }, [expanded, dismiss]);
+  }, [expanded]);
+
+  // 给正在阅读或用键盘操作的人留足时间，移出后再计时。
+  useEffect(() => {
+    if (!expanded || hovered || focused) return;
+    const timer = setTimeout(dismiss, AUTO_CLOSE_MS);
+    return () => clearTimeout(timer);
+  }, [expanded, hovered, focused, dismiss]);
 
   if (!mounted) return null;
 
-
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-30 bg-neutral-900/95 backdrop-blur-md border-b border-neutral-700 overflow-hidden"
+      data-site-notice=""
+      inert={!expanded}
+      onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}
+      className="fixed top-0 left-0 right-0 z-30 bg-neutral-900/95 backdrop-blur-md border-b border-neutral-700 overflow-hidden md:relative md:shrink-0"
       style={{
         display: "grid",
         gridTemplateRows: expanded ? "1fr" : "0fr",
         opacity: closing ? 0 : 1,
-        transition:
-          "grid-template-rows 350ms cubic-bezier(0.22, 1, 0.36, 1), opacity 150ms ease 300ms",
       }}
     >
       <div className="overflow-hidden">
-        <div className="flex items-center justify-center gap-3 px-4 md:px-6 pt-[calc(env(safe-area-inset-top)+0.625rem)] pb-2.5">
+        <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center px-1 pt-[env(safe-area-inset-top)] md:px-4">
           <SiteNoticeMessage notice={notice} />
           <button
             type="button"
             onClick={dismiss}
             aria-label="关闭"
-            className="text-neutral-500 hover:text-white transition-colors flex-shrink-0"
+            className="grid size-11 place-items-center text-neutral-400 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
           >
             <X className="w-4 h-4" />
           </button>

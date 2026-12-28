@@ -44,7 +44,7 @@ export default function LoginPage() {
         aria-labelledby="login-title"
         aria-busy={loading}
         onChange={() => { if (error) setError(""); }}
-        className="w-full max-w-[22.5rem] space-y-4 rounded-[var(--ui-panel-radius)] border border-admin-line bg-admin-panel p-6"
+        className="admin-surface w-full max-w-[22.5rem] space-y-4 p-6"
       >
         <div className="space-y-1.5 pb-2">
           <p className="font-pixel text-2xl leading-none text-white">nonacola3</p>
@@ -62,7 +62,7 @@ export default function LoginPage() {
             autoComplete="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            className="h-[var(--ui-touch)] md:h-[var(--ui-field)]"
+            className="sm:h-[var(--ui-touch)] md:h-[var(--ui-field)]"
           />
         </div>
         <div className="space-y-1.5">
@@ -75,7 +75,7 @@ export default function LoginPage() {
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="h-[var(--ui-touch)] md:h-[var(--ui-field)]"
+            className="sm:h-[var(--ui-touch)] md:h-[var(--ui-field)]"
           />
         </div>
         {error ? (

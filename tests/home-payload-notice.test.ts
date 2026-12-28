@@ -32,11 +32,15 @@ test("notice message chooses internal, external, or plain text markup", () => {
   const plain = renderToStaticMarkup(createElement(SiteNoticeMessage, { notice }));
   assert.doesNotMatch(plain, /<a\b/);
   assert.match(plain, /Scheduled maintenance/);
+  assert.doesNotMatch(plain, /\bunderline\b/);
+  assert.match(plain, /wrap-anywhere/);
   const internal = renderToStaticMarkup(createElement(SiteNoticeMessage, { notice: { ...notice, href: "/news/update" } }));
   assert.match(internal, /href="\/news\/update"/);
+  assert.match(internal, /<a[^>]*min-h-11[^>]*\bunderline\b/);
   assert.doesNotMatch(internal, /target="_blank"/);
   const external = renderToStaticMarkup(createElement(SiteNoticeMessage, { notice: { ...notice, href: "https://example.com" } }));
   assert.match(external, /target="_blank"/);
+  assert.match(external, /<a[^>]*min-h-11[^>]*\bunderline\b/);
   assert.match(external, /rel="noopener noreferrer"/);
 });
 

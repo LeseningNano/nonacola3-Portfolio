@@ -338,7 +338,7 @@ export function MediaLibrary() {
 
   return (
     <div
-      className="relative space-y-5"
+      className="relative space-y-4"
       onDragOver={(event) => {
         event.preventDefault();
         if (!dragActive) setDragActive(true);
@@ -411,7 +411,7 @@ export function MediaLibrary() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={ADMIN_SPRING}
-            className="admin-surface space-y-1.5 rounded-xl px-4 py-2.5 text-xs"
+            className="admin-surface space-y-1.5 px-4 py-3 text-xs"
           >
             <div className="flex items-center gap-3">
               <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-admin-accent" />
@@ -439,7 +439,7 @@ export function MediaLibrary() {
                   if (dropUpload) dropAbortRef.current?.abort();
                   else activeUpload?.cancelUpload();
                 }}
-                className="h-6 px-1.5 text-xs text-admin-fg-2 hover:text-admin-fg"
+                className="px-2 text-admin-fg-2 hover:text-admin-fg"
               >
                 <X aria-hidden="true" className="size-3.5" />
                 取消
@@ -454,7 +454,7 @@ export function MediaLibrary() {
                   ? `${formatFileSizeMB(transfer.loaded)} / ${formatFileSizeMB(transfer.total)}`
                   : null;
               const line = [detail, transferText].filter(Boolean).join(" · ");
-              return line ? <p className="pl-6 font-admin-mono text-[11px] text-admin-fg-3">{line}</p> : null;
+              return line ? <p className="pl-6 font-admin-mono text-xs text-admin-fg-3">{line}</p> : null;
             })()}
           </motion.div>
         ) : null}
@@ -513,17 +513,17 @@ export function MediaLibrary() {
         )}
       />
 
-      {state.deletingUrl ? <p role="status" aria-live="polite" className="admin-surface rounded-lg px-3.5 py-2.5 text-sm text-admin-fg-2">正在删除媒体，完成前不能刷新媒体库。</p> : null}
+      {state.deletingUrl ? <p role="status" aria-live="polite" className="admin-surface px-4 py-3 text-sm text-admin-fg-2">正在删除媒体，完成前不能刷新媒体库。</p> : null}
       {successMessage ? <p role="status" aria-live="polite" className="sr-only">{successMessage}</p> : null}
       {state.error ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-admin-danger/30 bg-admin-danger/10 px-3.5 py-2.5 text-sm text-admin-danger">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger">
           <p role="alert">删除未完成，文件已恢复：{state.error}</p>
           {state.retryFile ? <Button type="button" size="sm" variant="outline" className="max-w-full" title={state.retryFile.pathname} onClick={() => void deleteFile(state.retryFile!)}>重新尝试删除 <span className="truncate">{mediaFileName(state.retryFile.pathname)}</span></Button> : null}
         </div>
       ) : null}
       {loading ? <AdminMediaSkeleton /> : null}
       {!loading && loadError ? (
-        <div className="admin-surface flex flex-wrap items-center justify-between gap-3 rounded-xl p-4">
+        <div className="admin-surface flex flex-wrap items-center justify-between gap-3 p-4">
           <p role="alert" className="text-sm text-admin-danger">{inventory ? "刷新失败，已保留上次加载的文件。" : ""}{loadError}</p>
           <Button type="button" variant="outline" size="sm" onClick={() => void loadInventory()}>重试</Button>
         </div>
@@ -546,7 +546,7 @@ export function MediaLibrary() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={ADMIN_MORPH_TRANSITION}
-            className="relative grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-3.5"
+            className="relative grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-4"
           >
             <AnimatePresence initial={false}>
               {visibleFiles.map((file) => (
@@ -562,8 +562,8 @@ export function MediaLibrary() {
       ) : null}
       <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) setPreviewUrl(null); }}>
         {preview ? (
-          <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-auto rounded-xl bg-admin-panel text-admin-fg sm:max-w-3xl">
-            <DialogHeader className="min-w-0 pr-8">
+          <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] overflow-auto bg-admin-panel text-admin-fg sm:max-w-3xl">
+            <DialogHeader className="min-w-0 pr-10">
               <DialogTitle className="wrap-anywhere">{mediaFileName(preview.pathname)}</DialogTitle>
               <DialogDescription className="font-admin-mono text-xs text-admin-fg-2">
                 {preview.sizeMB} MB{preview.uploadedAt ? ` · 上传于 ${formatAdminDate(preview.uploadedAt)}` : ""}
@@ -603,7 +603,7 @@ export function MediaLibrary() {
                 >
                   <span className="line-clamp-2 min-w-0 wrap-anywhere">{reference.label}</span>
                   <span className="text-xs text-admin-fg-2 max-sm:col-start-1">{referenceFieldLabel(reference.kind)}</span>
-                  <ArrowUpRight aria-hidden="true" className="size-4 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" />
+                  <ArrowUpRight aria-hidden="true" className="size-3.5 max-sm:col-start-2 max-sm:row-span-2 max-sm:row-start-1" />
                 </a>
               ))}
             </div>
@@ -681,7 +681,7 @@ function MediaCard({ file, previewLoads, deleting, deleteLocked, onDelete, onPre
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.94 }}
       transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
-      className="admin-surface group min-w-0 overflow-hidden rounded-xl transition-[border-color,box-shadow] duration-200 hover:border-admin-line-strong"
+      className="admin-surface group min-w-0 overflow-hidden transition-[border-color,box-shadow] duration-200 hover:border-admin-line-strong"
     >
       <button
         type="button"
@@ -691,7 +691,7 @@ function MediaCard({ file, previewLoads, deleting, deleteLocked, onDelete, onPre
         className="relative block aspect-video w-full cursor-zoom-in overflow-hidden bg-admin-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-admin-accent"
       >
         <MediaThumbnail file={file} image={isImage} previewLoads={previewLoads} />
-        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-[11px] text-white backdrop-blur-xs">
+        <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-black/70 px-1.5 py-0.5 text-xs text-white backdrop-blur-xs">
           {isImage ? <ImageIcon aria-hidden="true" className="size-3" /> : <Video aria-hidden="true" className="size-3" />}
           {isImage ? "图片" : "视频"}
         </span>
@@ -699,7 +699,7 @@ function MediaCard({ file, previewLoads, deleting, deleteLocked, onDelete, onPre
       <div className="min-w-0 space-y-2 p-3">
         <div className="flex min-w-0 items-baseline justify-between gap-2">
           <p className="min-w-0 truncate font-admin-mono text-xs text-admin-fg" title={file.pathname}>{mediaFileName(file.pathname)}</p>
-          <p className="shrink-0 font-admin-mono text-[11px] text-admin-fg-3 tabular-nums">{file.sizeMB} MB</p>
+          <p className="shrink-0 font-admin-mono text-xs text-admin-fg-3 tabular-nums">{file.sizeMB} MB</p>
         </div>
 
         <div className="flex items-center justify-between gap-1.5 pt-0.5">

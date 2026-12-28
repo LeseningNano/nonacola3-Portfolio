@@ -26,6 +26,7 @@ test("footer width follows the page it sits on", () => {
   assert.match(home, /class="page-cap /);
 
   const works = renderToStaticMarkup(createElement(Footer, { width: "works" }));
-  assert.ok(works.includes("mx-auto max-w-[var(--ui-works-max)] px-5 sm:px-8 md:px-12"));
+  assert.ok(works.includes("portfolio-works-frame"));
+  assert.ok(home.includes("px-[var(--ui-page-gutter)] lg:px-16"));
   assert.ok(!works.includes("page-cap"));
 });

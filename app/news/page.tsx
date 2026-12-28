@@ -41,11 +41,11 @@ export default async function NewsPage() {
   }));
 
   return (
-    <SmoothScrollContainer className="min-h-screen bg-[var(--portfolio-canvas)] text-white">
+    <SmoothScrollContainer className="flex min-h-screen flex-col bg-[var(--portfolio-canvas)] text-white">
       <ScrollMemory page="news" />
-      <main className="w-full px-6 pt-28 md:px-12 md:pt-36 lg:px-16">
+      <main className="w-full grow shrink-0 px-[var(--ui-page-gutter)] pt-24 lg:px-16">
         <div className="page-cap">
-          <SectionHeading title="news." subtitle="全部动态" />
+          <SectionHeading as="h1" title="news." subtitle="全部动态" />
           <NewsTimeline posts={posts} limit={Infinity} from="news" />
         </div>
       </main>

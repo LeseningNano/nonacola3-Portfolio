@@ -23,7 +23,7 @@ export function MarkdownImageLightbox({ src, alt, title, width, height }: {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const caption = title ?? alt;
 
@@ -58,24 +58,15 @@ export function MarkdownImageLightbox({ src, alt, title, width, height }: {
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    const dialog = dialogRef.current;
+    if (!open || !dialog) return;
     const trigger = triggerRef.current;
-    closeRef.current?.focus();
+    dialog.showModal();
     return () => {
-      trigger?.focus();
+      dialog.close();
+      trigger?.focus({ preventScroll: true });
     };
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") closeLightbox();
-    }
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, closeLightbox]);
 
   const anim = getLightboxAnimationClasses(closing);
 
@@ -92,29 +83,31 @@ export function MarkdownImageLightbox({ src, alt, title, width, height }: {
         <img src={src} alt={alt} title={title} width={width} height={height} loading="lazy" decoding="async" className="block max-h-[80vh] w-auto max-w-full object-contain" />
       </button>
       {open && createPortal(
-        <div
+        <dialog
+          ref={dialogRef}
           data-modal=""
-          role="dialog"
-          aria-modal="true"
+          onCancel={(event) => {
+            event.preventDefault();
+            closeLightbox();
+          }}
           aria-label={caption || "图片预览"}
-          className={`fixed inset-0 z-[100] flex items-center justify-center bg-black/92 backdrop-blur-sm p-4 motion-reduce:animate-none ${anim.backdrop}`}
+          className={`fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-center justify-center bg-black/92 px-4 pt-[calc(4.25rem+env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-sm open:flex backdrop:bg-transparent motion-reduce:animate-none ${anim.backdrop}`}
           onClick={(event) => { if (event.target === event.currentTarget) closeLightbox(); }}
         >
           <button
-            ref={closeRef}
             type="button"
             aria-label="关闭图片预览"
             onClick={closeLightbox}
-            className={`absolute right-4 top-4 z-10 flex size-11 items-center justify-center text-white transition-[color,opacity] duration-200 hover:text-neutral-300 focus-visible:outline-2 focus-visible:outline-white ${closing ? "opacity-0" : "opacity-100"}`}
+            className={`absolute top-[calc(1rem+env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] z-10 flex size-11 items-center justify-center text-white transition-[color,opacity] duration-200 hover:text-neutral-300 focus-visible:outline-2 focus-visible:outline-white ${closing ? "opacity-0" : "opacity-100"}`}
           >
             <X aria-hidden="true" className="size-6" />
           </button>
-          <div className={`flex max-h-full origin-center flex-col items-center gap-3 motion-reduce:animate-none ${anim.content}`}>
+          <div className={`flex max-h-full min-w-0 max-w-[min(100%,92vw)] origin-center flex-col items-center gap-3 motion-reduce:animate-none ${anim.content}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt={alt} className="max-h-[90vh] max-w-[92vw] object-contain" />
-            {caption && <p className="max-w-[92vw] text-center text-sm text-neutral-300">{caption}</p>}
+            <img src={src} alt={alt} className="min-h-0 max-h-[90dvh] max-w-full object-contain" />
+            {caption && <p className="max-h-[25dvh] max-w-full shrink-0 overflow-y-auto overscroll-contain text-center text-sm wrap-anywhere text-neutral-300">{caption}</p>}
           </div>
-        </div>,
+        </dialog>,
         document.body
       )}
     </>

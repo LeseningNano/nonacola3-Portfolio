@@ -306,7 +306,7 @@ export function Navbar() {
 
           <button
             aria-label="菜单"
-            className="text-neutral-300 hover:text-white transition-colors p-2 -mr-2 md:hidden"
+            className="-mr-3 p-3 text-neutral-300 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-white md:hidden"
             onClick={() => (open ? closeMenu() : openMenu())}
           >
             {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -322,7 +322,7 @@ export function Navbar() {
           }`}
           style={{ transitionTimingFunction: "var(--ease-menu)" }}
         >
-          <div className="flex-1 flex flex-col items-start justify-center px-6 gap-1">
+          <div className="flex-1 flex flex-col items-start justify-center px-[var(--ui-page-gutter)] gap-1">
             {NAV_ITEMS.map((item, i) => (
               <Link
                 key={item.id}

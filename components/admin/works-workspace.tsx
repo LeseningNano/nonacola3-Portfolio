@@ -311,7 +311,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                 showreelOpen && "border-admin-accent/40 bg-admin-selected text-admin-selected-fg",
               )}
             >
-              <Clapperboard aria-hidden="true" />
+              <Clapperboard aria-hidden="true" className="max-[22rem]:hidden" />
               <span>Showreel</span>
               <span
                 aria-hidden="true"
@@ -335,7 +335,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                 reorderMode && "border-admin-accent/50 bg-admin-accent/15 text-admin-accent-text",
               )}
             >
-              <ArrowDownUp aria-hidden="true" />
+              <ArrowDownUp aria-hidden="true" className="max-[22rem]:hidden" />
               <span>{reorderMode ? "退出排序" : "排序模式"}</span>
             </button>
             <button
@@ -364,8 +364,8 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             className="overflow-hidden"
           >
             {/* Keep the extra gap inside the animated height so it collapses with the panel. */}
-            <div className="admin-surface mt-5 space-y-5 rounded-xl p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-admin-line pb-3.5">
+            <div className="admin-surface admin-panel-body mt-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-admin-line pb-4">
                 <div className="space-y-0.5">
                   <h2 className="text-sm font-medium text-admin-fg">Works Showreel</h2>
                   <p className="text-xs text-admin-fg-3">
@@ -495,13 +495,13 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                           value: { ...showreelState.draft, duration: event.target.value },
                         })
                       }
-                      className="h-9 font-admin-mono text-xs"
+                      className="font-admin-mono sm:text-xs md:text-xs"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-admin-line pt-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-admin-line pt-4">
                 <div aria-live="polite">
                   {showreelSaving ? (
                     <AdminStatus tone="saving">保存中…</AdminStatus>
@@ -561,9 +561,9 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={ADMIN_MORPH_TRANSITION}
-            className="mt-5 space-y-4"
+            className="mt-4 space-y-4"
           >
-            <div className="admin-surface flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs text-admin-fg-2">
+            <div className="admin-surface flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-admin-fg-2">
               <div className="flex items-center gap-2">
                 <Sparkles aria-hidden="true" className="size-3.5 text-admin-accent" />
                 <span className="hidden sm:inline">拖动左侧把手，或聚焦把手后按 ↑ ↓ 调整顺序。按 Home / End 移至首尾。</span>
@@ -582,7 +582,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             ) : null}
 
             <p role="status" className="sr-only">{orderAnnouncement}</p>
-            <div className={cn("admin-surface rounded-xl p-2", isOrderDirty && "mb-24")}>
+            <div className={cn("admin-surface p-2", isOrderDirty && "mb-24")}>
               <ol className="relative space-y-1">
                 {orderState.items.map((item, index) => {
                   const work = worksById.get(item.id);
@@ -698,7 +698,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             size="icon-sm"
                             variant="ghost"
                             disabled={orderSaving || index === 0}
-                            className="size-10 sm:size-9"
+                            className="size-[var(--ui-touch)] sm:size-9"
                             onClick={() => moveOrderItem(index, index - 1)}
                             aria-label={`上移 ${title}`}
                           >
@@ -709,7 +709,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             size="icon-sm"
                             variant="ghost"
                             disabled={orderSaving || index === orderState.items.length - 1}
-                            className="size-10 sm:size-9"
+                            className="size-[var(--ui-touch)] sm:size-9"
                             onClick={() => moveOrderItem(index, index + 1)}
                             aria-label={`下移 ${title}`}
                           >
@@ -734,7 +734,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                   transition={ADMIN_SPRING}
                   className="fixed right-4 bottom-5 left-4 z-40 mx-auto max-w-xl md:left-[calc(var(--admin-sidebar-width)+1.5rem)]"
                 >
-                  <div className="admin-surface flex items-center justify-between gap-2 rounded-xl p-2.5 shadow-2xl backdrop-blur-md sm:px-4 sm:py-3">
+                  <div className="admin-surface flex items-center justify-between gap-2 p-3 shadow-2xl backdrop-blur-md sm:px-4">
                     <AdminStatus tone={orderSaving ? "saving" : orderState.status === "error" ? "error" : "dirty"}>
                       {orderConflict ? (orderSaving ? "载入中" : "列表有更新") : orderSaving ? "保存中" : orderState.status === "error" ? "保存失败" : "排序未保存"}
                     </AdminStatus>
@@ -744,7 +744,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                         size="sm"
                         variant="ghost"
                         disabled={orderSaving}
-                        className="h-10 sm:h-9"
+                        className="h-[var(--ui-touch)] sm:h-[var(--ui-field)]"
                         onClick={() => discardOrder(false)}
                       >
                         取消
@@ -753,7 +753,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                         type="button"
                         size="sm"
                         disabled={orderSaving}
-                        className="h-10 sm:h-9"
+                        className="h-[var(--ui-touch)] sm:h-[var(--ui-field)]"
                         {...(orderConflict ? {} : saveShortcut)}
                         onClick={() => void saveOrder()}
                       >
@@ -773,7 +773,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={ADMIN_MORPH_TRANSITION}
-            className="mt-5 space-y-4"
+            className="mt-4 space-y-4"
           >
             <AdminToolbar
               filters={(
@@ -833,7 +833,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                 )}
               />
             ) : (
-              <div className="admin-surface rounded-xl p-2">
+              <div className="admin-surface p-2">
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.ul
                     key={featuredOnly ? "featured" : "all"}
@@ -841,7 +841,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -3 }}
                     transition={ADMIN_MORPH_TRANSITION}
-                    className="relative divide-y divide-admin-line/60"
+                    className="admin-list-rows relative"
                   >
                     <AnimatePresence initial={false}>
                       {visibleWorks.map((work) => {
@@ -860,7 +860,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                             data-admin-work-row
                             aria-busy={isDeleting}
                             className={cn(
-                              "group grid min-w-0 grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-admin-raised sm:grid-cols-[7.5rem_minmax(0,1fr)_auto] lg:grid-cols-[8rem_minmax(0,1fr)_5.5rem_6.5rem_auto]",
+                              "group grid min-w-0 grid-cols-[clamp(4.5rem,26vw,6.5rem)_minmax(0,1fr)_auto] items-center gap-x-3 sm:gap-x-4 gap-y-1 rounded-lg transition-colors hover:bg-admin-raised sm:grid-cols-[7.5rem_minmax(0,1fr)_auto] lg:grid-cols-[8rem_minmax(0,1fr)_5.5rem_6.5rem_auto]",
                               isConfirming && "bg-admin-danger/8 ring-1 ring-admin-danger/30",
                             )}
                           >
@@ -869,7 +869,7 @@ export function WorksWorkspace({ initialReorder = false }: { initialReorder?: bo
                               disabled={isDeleting}
                               onClick={() => navigate(`/dashboard/works/${work.id}/edit`)}
                               aria-label={`编辑 ${work.title}`}
-                              className="row-span-2 block aspect-video w-[6.5rem] overflow-hidden rounded-md bg-admin-raised text-left sm:w-[7.5rem] lg:row-span-1 lg:w-32"
+                              className="row-span-2 block aspect-video w-full overflow-hidden rounded-lg bg-admin-raised text-left lg:row-span-1"
                             >
                               {work.thumbnail ? (
                                 <img

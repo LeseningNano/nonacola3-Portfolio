@@ -209,9 +209,9 @@ export function WorkEditor({
             aria-label="查看公开页面"
             title="查看公开页面"
             onClick={() => window.open(`/works/${workId}`, "_blank", "noopener,noreferrer")}
-            className="w-9 px-0 text-admin-fg-2 lg:w-auto lg:px-2.5"
+            className="w-9 px-0 text-admin-fg-2 max-sm:w-[var(--ui-touch)] lg:w-auto lg:px-3"
           >
-            <ExternalLink aria-hidden="true" />
+            <ExternalLink aria-hidden="true" className="size-4 lg:size-3.5" />
             <span className="hidden lg:inline">查看公开页面</span>
           </Button>
         ) : (
@@ -242,8 +242,8 @@ export function WorkEditor({
         />
       ) : null}
 
-      <div className="space-y-5 pt-6">
-        {state.error ? <p role="alert" className="rounded-sm border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger">{state.error}</p> : null}
+      <div className="space-y-6 pt-6">
+        {state.error ? <p role="alert" className="rounded-lg border border-admin-danger/30 bg-admin-danger/10 px-4 py-3 text-sm text-admin-danger">{state.error}</p> : null}
 
         <div className="grid min-w-0 items-start gap-7 lg:grid-cols-12">
           <fieldset disabled={saving} className="min-w-0 space-y-6 lg:col-span-8">
@@ -255,17 +255,17 @@ export function WorkEditor({
                 </div>
               ) : null}
               <Field label="标题" htmlFor="work-title" error={errors.title}>
-                <Input id="work-title" {...fieldFeedback("work-title", errors.title)} required value={state.form.title} onChange={(event) => setField("title", event.target.value)} className="h-9" />
+                <Input id="work-title" {...fieldFeedback("work-title", errors.title)} required value={state.form.title} onChange={(event) => setField("title", event.target.value)} />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="分类" htmlFor="work-category" error={errors.category}>
-                  <Input id="work-category" {...fieldFeedback("work-category", errors.category)} required value={state.form.category} onChange={(event) => setField("category", event.target.value)} className="h-9" />
+                  <Input id="work-category" {...fieldFeedback("work-category", errors.category)} required value={state.form.category} onChange={(event) => setField("category", event.target.value)} />
                 </Field>
                 <Field label="日期" htmlFor="work-date" error={errors.date}>
-                  <Input id="work-date" {...fieldFeedback("work-date", errors.date)} type="date" value={state.form.date} onChange={(event) => setField("date", event.target.value)} className="h-9 font-admin-mono" />
+                  <Input id="work-date" {...fieldFeedback("work-date", errors.date)} type="date" value={state.form.date} onChange={(event) => setField("date", event.target.value)} className="font-admin-mono" />
                 </Field>
               </div>
-              <div className="flex h-10 items-center justify-between gap-4 rounded-sm bg-admin-panel px-3">
+              <div className="flex min-h-[var(--ui-touch)] items-center justify-between gap-4 rounded-lg bg-admin-panel px-3">
                 <Label htmlFor="work-featured" className="text-[13px] text-admin-fg">精选作品</Label>
                 <Switch id="work-featured" checked={state.form.featured} onCheckedChange={(checked) => setField("featured", checked)} />
               </div>
@@ -282,10 +282,10 @@ export function WorkEditor({
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="职责" htmlFor="work-role" error={errors.role}>
-                  <Input id="work-role" {...fieldFeedback("work-role", errors.role)} value={state.form.role} onChange={(event) => setField("role", event.target.value)} className="h-9" />
+                  <Input id="work-role" {...fieldFeedback("work-role", errors.role)} value={state.form.role} onChange={(event) => setField("role", event.target.value)} />
                 </Field>
                 <Field label="工具" htmlFor="work-tools" error={errors.tools}>
-                  <Input id="work-tools" {...fieldFeedback("work-tools", errors.tools)} value={state.form.tools} onChange={(event) => setField("tools", event.target.value)} className="h-9" />
+                  <Input id="work-tools" {...fieldFeedback("work-tools", errors.tools)} value={state.form.tools} onChange={(event) => setField("tools", event.target.value)} />
                 </Field>
               </div>
             </AdminFormSection>
@@ -302,9 +302,9 @@ export function WorkEditor({
           </fieldset>
 
           <div className="min-w-0 lg:sticky lg:top-24 lg:col-span-4">
-            <details open className="admin-surface min-w-0 rounded-xl p-4">
+            <details open className="admin-surface admin-panel-body min-w-0">
               <summary className="cursor-pointer text-sm font-medium text-admin-fg">实时卡片预览</summary>
-              <div className="pt-3.5">
+              <div className="pt-4">
                 <WorkCardPreview value={state.form} />
               </div>
             </details>
@@ -334,4 +334,4 @@ function Field({ label, htmlFor, hint, error, children }: { label: string; htmlF
 }
 
 const textareaClassName =
-  "w-full rounded-sm border border-input bg-admin-raised px-2.5 py-2 text-sm text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent";
+  "w-full rounded-lg border border-input bg-admin-raised px-3 py-2 text-sm text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent";

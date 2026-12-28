@@ -49,6 +49,6 @@ export function shouldShowScrollProgress(pathname: string): boolean {
 // 平滑收进与正文相同的 1920 上限和左右边距（.page-cap + 区块 lg 64px）。
 export function getNavbarInnerClass(barVisible: boolean): string {
   const base =
-    "mx-auto flex h-16 w-full items-center justify-between px-4 transition-[max-width,padding] duration-500 motion-reduce:transition-none";
+    "mx-auto flex h-16 w-full items-center justify-between px-[var(--ui-page-gutter)] transition-[max-width,padding] duration-500 motion-reduce:transition-none";
   return barVisible ? `${base} max-w-[1920px] md:px-12 lg:px-16` : `${base} max-w-full md:px-6`;
 }

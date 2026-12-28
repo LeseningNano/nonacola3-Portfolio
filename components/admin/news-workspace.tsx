@@ -44,7 +44,7 @@ import { AdminToolbar } from "@/components/admin/admin-toolbar";
 import { useAdminWorkbench, useWorkspaceState } from "@/components/admin/admin-workbench-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
+import { Menu, MenuContent, MenuItem, MenuLinkItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/toast";
 import { formatAdminDate } from "@/lib/admin-navigation";
@@ -151,7 +151,7 @@ export function NewsWorkspace() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {review}
       <AdminPageHeader
         title="NEWS"
@@ -180,7 +180,7 @@ export function NewsWorkspace() {
       />
 
       {/* Pinned Collapsible Homepage Site Notice Banner */}
-      <section aria-label="首页公告横幅" className="admin-surface overflow-hidden rounded-xl">
+      <section aria-label="首页公告横幅" className="admin-surface overflow-hidden">
         <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-admin-raised text-admin-accent">
@@ -219,7 +219,7 @@ export function NewsWorkspace() {
               type="button"
               aria-expanded={noticeOpen}
               onClick={() => setNoticeOpen((v) => !v)}
-              className={cn(adminSecondaryActionClass, "ml-auto max-sm:h-10")}
+              className={cn(adminSecondaryActionClass, "ml-auto")}
             >
               <span>{noticeOpen ? "收起" : "编辑公告"}</span>
               <ChevronDown
@@ -289,12 +289,11 @@ export function NewsWorkspace() {
                   <span className="text-xs text-admin-fg-3">前台贴顶横幅预览</span>
                   <div
                     aria-label="公告预览"
-                    className="flex items-center justify-center gap-2.5 rounded-lg border border-neutral-800 bg-neutral-950 px-4 py-2.5 text-center text-xs text-neutral-200"
+                    className="flex min-h-11 items-center justify-center gap-3 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-2 text-center text-xs leading-relaxed text-neutral-300 md:text-sm"
                   >
                     <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-white" />
-                    <span className="truncate">
+                    <span className={cn("min-w-0 wrap-anywhere", noticeState.draft.href.trim() && "underline decoration-neutral-500 underline-offset-4")}>
                       {noticeState.draft.text.trim() || "公告预览"}
-                      {noticeState.draft.href.trim() ? " ↗" : ""}
                     </span>
                   </div>
                 </div>
@@ -412,7 +411,7 @@ export function NewsWorkspace() {
           )}
         />
       ) : (
-        <div className="admin-surface rounded-xl p-2">
+        <div className="admin-surface p-2">
           <AnimatePresence mode="wait" initial={false}>
             <motion.ul
               key={filter}
@@ -421,7 +420,7 @@ export function NewsWorkspace() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -3 }}
               transition={ADMIN_MORPH_TRANSITION}
-              className="relative divide-y divide-admin-line/60"
+              className="admin-list-rows relative"
             >
               <AnimatePresence initial={false}>
                 {visiblePosts.map((post) => {
@@ -442,7 +441,7 @@ export function NewsWorkspace() {
                       exit={{ opacity: 0, height: 0, overflow: "hidden" }}
                       transition={{ layout: ADMIN_SPRING_LAYOUT, ...ADMIN_MORPH_TRANSITION }}
                       className={cn(
-                        "grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-1 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-admin-raised lg:grid-cols-[2.25rem_minmax(0,1fr)_7rem_5.5rem_6.5rem_auto]",
+                        "grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:gap-x-4 rounded-lg transition-colors hover:bg-admin-raised lg:grid-cols-[2.25rem_minmax(0,1fr)_7rem_5.5rem_6.5rem_auto]",
                         isConfirming && "bg-admin-danger/8 ring-1 ring-admin-danger/30",
                       )}
                     >
@@ -457,7 +456,7 @@ export function NewsWorkspace() {
                         onClick={() => navigate(`/dashboard/news/${post.id}/edit`)}
                         aria-label={`编辑 ${content}`}
                         title={content}
-                        className="col-start-2 row-start-1 min-h-6 min-w-0 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto"
+                        className="col-start-2 row-start-1 min-h-8 min-w-0 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent lg:col-auto lg:row-auto"
                       >
                         <span className="line-clamp-2 text-sm font-medium wrap-anywhere text-admin-fg sm:block sm:truncate">
                           {content}
@@ -471,7 +470,7 @@ export function NewsWorkspace() {
 
                       <span className="hidden min-w-0 truncate text-xs text-admin-fg-2 lg:block">
                         {post.tag ? (
-                          <span className="inline-block rounded-md bg-admin-raised px-2 py-0.5 font-admin-mono text-[11px] text-admin-fg-2">
+                          <span className="inline-block rounded-md bg-admin-raised px-2 py-0.5 font-admin-mono text-xs text-admin-fg-2">
                             {post.tag}
                           </span>
                         ) : (
@@ -490,7 +489,7 @@ export function NewsWorkspace() {
                           {formatAdminDate(post.createdAt)}
                         </time>
                         {post.tag ? (
-                          <span className="max-w-full truncate rounded-md bg-admin-raised px-1.5 py-0.5 text-[11px] text-admin-fg-2 lg:hidden">
+                          <span className="max-w-full truncate rounded-md bg-admin-raised px-1.5 py-0.5 text-xs text-admin-fg-2 lg:hidden">
                             {post.tag}
                           </span>
                         ) : null}
@@ -517,7 +516,7 @@ export function NewsWorkspace() {
                             rel="noopener noreferrer"
                             aria-label={`预览 ${content}`}
                             title="在新窗口预览"
-                            className={adminIconActionClass}
+                            className={cn(adminIconActionClass, "hidden sm:inline-flex")}
                           >
                             <ExternalLink aria-hidden="true" />
                           </a>
@@ -536,6 +535,16 @@ export function NewsWorkspace() {
                             >
                               编辑内容
                             </MenuItem>
+                            {post.published ? (
+                              <MenuLinkItem
+                                href={kind === "article" ? `/news/${post.id}` : "/news"}
+                                target="_blank"
+                                className="sm:hidden"
+                              >
+                                <ExternalLink aria-hidden="true" className="size-3.5" />
+                                在新窗口预览
+                              </MenuLinkItem>
+                            ) : null}
                             <MenuItem
                               disabled={Boolean(pendingId)}
                               onClick={() => void togglePublished(post)}

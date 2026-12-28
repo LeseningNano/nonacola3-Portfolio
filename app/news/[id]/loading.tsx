@@ -1,7 +1,7 @@
 export default function Loading() {
   return (
-    <div className="min-h-screen bg-[#0a0a0a] pt-24 pb-16 px-6 md:px-12">
-      <div className="max-w-3xl mx-auto animate-pulse">
+    <main className="portfolio-detail min-h-screen bg-[var(--portfolio-canvas)]">
+      <div className="max-w-5xl mx-auto motion-safe:animate-pulse">
         <div className="flex gap-3">
           <div className="h-4 w-20 bg-neutral-900 rounded" />
           <div className="h-4 w-16 bg-neutral-900 rounded" />
@@ -11,6 +11,6 @@ export default function Loading() {
         <div className="h-4 bg-neutral-900 rounded mt-2 w-full" />
         <div className="h-4 bg-neutral-900 rounded mt-2 w-2/3" />
       </div>
-    </div>
+    </main>
   );
 }

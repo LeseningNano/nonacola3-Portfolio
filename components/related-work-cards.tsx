@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useReturnSource } from "@/components/scroll-memory";
 import { WorkCard } from "@/components/work-card";
 import { formatWorkMeta, getWorkYear } from "@/lib/works-index";
 import type { VideoRow } from "@/lib/types";
@@ -14,7 +14,7 @@ export function RelatedWorkCardsView({ works, from }: { works: VideoRow[]; from:
           work={work}
           href={`/works/${work.id}${from === "home" ? "?from=home" : ""}`}
           meta={formatWorkMeta([work.category, getWorkYear(work.date)])}
-          sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) 50vw, 25vw"
+          sizes="(max-width: 639px) calc(100vw - 40px), (max-width: 1023px) 50vw, 25vw"
         />
       ))}
     </div>
@@ -22,6 +22,6 @@ export function RelatedWorkCardsView({ works, from }: { works: VideoRow[]; from:
 }
 
 export function RelatedWorkCards({ works }: { works: VideoRow[] }) {
-  const from = useSearchParams().get("from");
+  const from = useReturnSource();
   return <RelatedWorkCardsView works={works} from={from} />;
 }

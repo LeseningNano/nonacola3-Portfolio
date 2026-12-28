@@ -17,6 +17,17 @@ export function HudInfoDrawer({
   const [copyCount, setCopyCount] = useState(0);
 
   useEffect(() => {
+    const drawer = drawerRef.current;
+    if (!open || !drawer) return;
+    // 展开时保持关闭入口可见。布局稳定后不干预用户滚动。
+    const observer = new ResizeObserver(() => {
+      triggerRef.current?.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
+    });
+    observer.observe(drawer);
+    return () => observer.disconnect();
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
 
     let startedOutside = false;
@@ -72,7 +83,7 @@ export function HudInfoDrawer({
         aria-expanded={open}
         aria-controls="hud-info-panel"
         onClick={() => onOpenChange(!open)}
-        className="flex min-h-11 w-full items-center gap-2.5 border border-white/15 bg-[#0a0a0d]/72 px-3 text-left text-white backdrop-blur-md transition-colors hover:border-white/70 active:border-white/70 active:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-reduce:transition-none md:px-3.5 2xl:min-h-[52px] 2xl:gap-3 2xl:px-4 min-[2000px]:min-h-14 min-[2000px]:px-5"
+        className="hud-panel flex min-h-11 w-full scroll-mb-[calc(env(safe-area-inset-bottom)+1.5rem)] items-center md:scroll-mb-0 gap-2.5 text-left text-white transition-colors hover:border-white/70 active:border-white/70 active:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 md:focus-visible:-outline-offset-2 focus-visible:outline-white motion-reduce:transition-none 2xl:min-h-[52px] 2xl:gap-3 min-[2000px]:min-h-14"
         style={{ fontFamily: "var(--font-jetbrains-mono)" }}
       >
         <Image src="/avatar.webp" alt="" width={28} height={28} className="size-6 object-cover 2xl:size-7" />
@@ -95,7 +106,7 @@ export function HudInfoDrawer({
         }`}
       >
         <div className="min-h-0 overflow-hidden">
-          <div className="mb-2 grid gap-2.5 border border-white/15 bg-[#0a0a0d]/72 p-3 backdrop-blur-md md:gap-3 md:p-3.5 2xl:mb-3 2xl:gap-3.5 2xl:p-4 min-[2000px]:gap-4 min-[2000px]:p-5">
+          <div className="hud-panel hud-panel-body mb-2 grid gap-2.5 md:gap-3 2xl:mb-3 2xl:gap-3.5 min-[2000px]:gap-4">
             <div className="flex items-center gap-3 2xl:gap-3.5">
               <Image src="/avatar.webp" alt="" width={56} height={56} className="size-12 border border-white/20 object-cover 2xl:size-14" />
               <div>

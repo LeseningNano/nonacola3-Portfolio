@@ -230,9 +230,9 @@ export function MarkdownEditor({
   }
 
   return (
-    <div ref={surfaceRef} data-markdown-editor className="@container/editor min-w-0 rounded-md border border-admin-line-strong bg-admin-raised focus-within:border-admin-accent">
+    <div ref={surfaceRef} data-markdown-editor className="@container/editor min-w-0 rounded-lg border border-admin-line-strong bg-admin-raised focus-within:border-admin-accent">
       {/* 工具栏 */}
-      <div role="group" aria-label="Markdown 工具栏" className="grid grid-cols-8 items-center gap-0.5 rounded-t-md border-b border-admin-line bg-admin-panel p-1 @2xl/editor:flex @2xl/editor:gap-1 @2xl/editor:px-2 @2xl/editor:py-1.5">
+      <div role="group" aria-label="Markdown 工具栏" className="grid grid-cols-8 items-center gap-0.5 rounded-t-lg border-b border-admin-line bg-admin-panel p-1 @2xl/editor:flex @2xl/editor:gap-1 @2xl/editor:px-2 @2xl/editor:py-1.5">
         <ToolbarBtn icon={Heading2} title="二级标题（再点取消）" onClick={() => formatLines("h2")} />
         <ToolbarBtn icon={Heading3} title="三级标题（再点取消）" onClick={() => formatLines("h3")} />
         <ToolbarDivider />
@@ -260,7 +260,7 @@ export function MarkdownEditor({
             if (!showPreview) rememberSelection();
             setShowPreview((v) => !v);
           }}
-          className="col-span-2 flex h-10 min-w-0 items-center justify-center gap-1 rounded text-xs whitespace-nowrap text-admin-fg-2 transition-colors hover:bg-admin-selected hover:text-admin-fg aria-pressed:bg-admin-selected aria-pressed:text-admin-selected-fg @2xl/editor:h-8 @2xl/editor:px-2"
+          className="col-span-2 flex h-[var(--ui-touch)] min-w-0 items-center justify-center gap-1 rounded-lg admin-compact whitespace-nowrap text-admin-fg-2 transition-colors hover:bg-admin-selected hover:text-admin-fg aria-pressed:bg-admin-selected aria-pressed:text-admin-selected-fg @2xl/editor:h-8 @2xl/editor:px-2"
         >
           {showPreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
           {showPreview ? "编辑" : "预览"}
@@ -275,7 +275,7 @@ export function MarkdownEditor({
           onClick={() => setShowHelp((v) => !v)}
           className={toolbarButtonClass}
         >
-          <HelpCircle className="w-3.5 h-3.5" />
+          <HelpCircle className="size-4" />
         </button>
       </div>
 
@@ -324,9 +324,9 @@ export function MarkdownEditor({
               type="button"
               onClick={closeInsert}
               aria-label="取消插入"
-              className="grid size-8 place-items-center rounded-sm text-admin-fg-3 hover:bg-admin-raised hover:text-admin-fg"
+              className="grid size-8 place-items-center max-sm:size-[var(--ui-touch)] rounded-lg text-admin-fg-3 hover:bg-admin-raised hover:text-admin-fg"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="size-4" />
             </button>
           </div>
           {insertKind !== "video" && (
@@ -336,7 +336,7 @@ export function MarkdownEditor({
               value={insertText}
               onChange={(e) => setInsertText(e.target.value)}
               placeholder={insertKind === "link" ? "链接文字（可留空，用选中文本）" : "图片描述（可留空）"}
-              className="w-full bg-admin-raised border border-admin-line-strong rounded-sm px-2 py-1.5 text-sm text-admin-fg focus:outline-none focus:border-admin-accent"
+              className="h-[var(--ui-touch)] w-full bg-admin-raised sm:h-9 border border-admin-line-strong rounded-lg px-3 py-1.5 text-sm text-admin-fg focus:outline-none focus:border-admin-accent"
             />
           )}
           <div className="flex flex-wrap justify-end gap-2">
@@ -347,14 +347,14 @@ export function MarkdownEditor({
               value={insertUrl}
               onChange={(e) => setInsertUrl(e.target.value)}
               placeholder={insertKind === "link" ? "粘贴 URL…" : "粘贴 URL，或从媒体库选择…"}
-              className="h-10 min-w-0 basis-full @sm:flex-1 sm:h-9 bg-admin-raised border border-admin-line-strong rounded-sm px-2 py-1.5 text-sm text-admin-fg focus:outline-none focus:border-admin-accent"
+              className="h-[var(--ui-touch)] min-w-0 basis-full @sm:flex-1 sm:h-9 bg-admin-raised border border-admin-line-strong rounded-lg px-3 py-1.5 text-sm text-admin-fg focus:outline-none focus:border-admin-accent"
             />
             {(insertKind === "image" || insertKind === "video") && (
               // 从媒体库挑已上传的文件，弹窗里也能上传新文件，避免重复上传
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
-                className="flex h-10 sm:h-9 items-center gap-1 px-3 py-1.5 text-xs border border-admin-line-strong hover:border-admin-fg-2 text-admin-fg-2 hover:text-admin-fg rounded-sm transition-colors"
+                className="flex h-[var(--ui-touch)] sm:h-9 items-center gap-1 px-3 py-1.5 admin-compact border border-admin-line-strong hover:border-admin-fg-2 text-admin-fg-2 hover:text-admin-fg rounded-lg transition-colors"
               >
                 <FolderOpen className="w-3.5 h-3.5" />
                 媒体库
@@ -364,7 +364,7 @@ export function MarkdownEditor({
               type="button"
               onClick={confirmInsert}
               disabled={!insertUrl.trim()}
-              className="h-10 sm:h-9 px-3 py-1.5 text-xs bg-admin-accent text-admin-accent-fg hover:brightness-110 rounded-sm transition-colors disabled:opacity-50"
+              className="h-[var(--ui-touch)] sm:h-9 px-3 py-1.5 admin-compact bg-admin-accent text-admin-accent-fg hover:brightness-110 rounded-lg transition-colors disabled:opacity-50"
             >
               插入
             </button>
@@ -407,13 +407,13 @@ export function MarkdownEditor({
             else if (key === "b") apply(["**", "**"], "加粗文字");
             else apply(["*", "*"], "斜体文字");
           }}
-          className={`min-h-60 w-full min-w-0 resize-y rounded-b-md bg-admin-raised px-3 py-3 align-top font-admin-mono text-sm leading-6 text-admin-fg focus:outline-none ${textareaProps?.className ?? ""}`}
+          className={`min-h-60 w-full min-w-0 resize-y rounded-b-lg bg-admin-raised px-3 py-3 align-top font-admin-mono text-sm leading-6 text-admin-fg focus:outline-none ${textareaProps?.className ?? ""}`}
         />
         {(wide || showPreview) && (
           <section
             aria-label="实时预览"
             aria-busy={previewValue !== value}
-            className={`min-h-60 min-w-0 rounded-b-md bg-[#0d0d10] p-4 text-white [overflow-wrap:anywhere] sm:p-5 ${showPreview ? "overflow-x-auto" : "max-h-[70vh] overflow-auto border-l border-admin-line"}`}
+            className={`min-h-60 min-w-0 rounded-b-lg bg-[#0d0d10] p-4 text-white [overflow-wrap:anywhere] sm:p-5 ${showPreview ? "overflow-x-auto" : "max-h-[70vh] overflow-auto border-l border-admin-line"}`}
           >
             <h3 className="mb-3 font-admin-mono text-xs text-neutral-400">实时预览</h3>
             {previewValue.trim() ? <PreviewBody content={previewMarkdown(previewValue)} /> : <p className="text-sm text-neutral-400">尚无内容可预览。</p>}
@@ -425,7 +425,7 @@ export function MarkdownEditor({
 }
 
 const toolbarButtonClass =
-  "flex h-10 min-w-0 items-center justify-center rounded text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg focus-visible:outline-2 focus-visible:outline-admin-accent aria-expanded:bg-admin-selected aria-expanded:text-admin-selected-fg @2xl/editor:size-8";
+  "flex h-[var(--ui-touch)] min-w-0 items-center justify-center rounded-lg text-admin-fg-2 transition-colors hover:bg-admin-raised hover:text-admin-fg focus-visible:outline-2 focus-visible:outline-admin-accent aria-expanded:bg-admin-selected aria-expanded:text-admin-selected-fg @2xl/editor:size-8";
 
 function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-0.5 hidden h-4 w-px bg-admin-line @2xl/editor:block" />;
@@ -448,7 +448,7 @@ function ToolbarBtn({
       onClick={onClick}
       className={toolbarButtonClass}
     >
-      <Icon className="w-3.5 h-3.5" />
+      <Icon className="size-4" />
     </button>
   );
 }

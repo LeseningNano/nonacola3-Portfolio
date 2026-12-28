@@ -20,7 +20,7 @@ export function AdminFilterGroup<T extends string>({ label, value, options, onCh
     <div
       role="group"
       aria-label={label}
-      className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-admin-raised p-1 ring-1 ring-admin-line"
+      className="inline-flex flex-wrap items-center gap-0.5 max-w-full rounded-lg border border-admin-line bg-admin-raised p-[3px]"
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -32,7 +32,7 @@ export function AdminFilterGroup<T extends string>({ label, value, options, onCh
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-[color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent disabled:pointer-events-none disabled:opacity-50",
+              "relative inline-flex h-9 items-center gap-1 rounded-md px-1.5 sm:h-7 sm:gap-1.5 sm:px-2.5 admin-compact font-medium transition-[color,transform] duration-150 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-accent disabled:pointer-events-none disabled:opacity-50",
               active ? "text-admin-selected-fg" : "text-admin-fg-2 hover:text-admin-fg",
             )}
           >
@@ -49,7 +49,7 @@ export function AdminFilterGroup<T extends string>({ label, value, options, onCh
               <AdminRollingNumber
                 value={option.count}
                 className={cn(
-                  "relative z-10 font-admin-mono text-[11px] transition-colors",
+                  "relative z-10 font-admin-mono text-xs transition-colors",
                   active ? "text-admin-fg-2" : "text-admin-fg-3",
                 )}
               />

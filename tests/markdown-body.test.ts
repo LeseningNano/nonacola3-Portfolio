@@ -35,6 +35,16 @@ test("article prose uses roomier type with a CJK font fallback", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   const block = css.match(/\.article-prose\s*\{[^}]*\}/)?.[0] ?? "";
   assert.match(block, /"Noto Sans SC", "PingFang SC"[^;]*"Microsoft YaHei"/);
+  assert.match(block, /overflow-wrap:\s*anywhere/);
+});
+
+test("wide Markdown tables and code scroll inside the article", () => {
+  const markup = render("| 分镜 | 时长 |\n| --- | ---: |\n| 开场 | 5s |\n\n~~~\nexample\n~~~");
+  assert.match(markup, /<div class="[^"]*overflow-x-auto[^"]*"><table\b/);
+  assert.match(markup, /<th\b[^>]*>分镜<\/th>/);
+  assert.match(markup, /<td\b[^>]*text-align:right[^>]*>5s<\/td>/);
+  assert.match(markup, /<pre class="[^"]*overflow-x-auto[^"]*border-portfolio-line/);
+  assert.doesNotMatch(markup, /node=/);
 });
 
 test("headings separate by size and space rather than bold", () => {
@@ -54,7 +64,7 @@ test("lists hang their markers so wrapped lines align with the text", () => {
 test("images sit in a bordered frame, capped in height, with a numbered caption", () => {
   const markup = render("![作品页顶部](https://e.com/a.png)\n\n![](https://e.com/b.png)");
   assert.equal(markup.match(/<figure/g)?.length, 2);
-  assert.match(markup, /border border-neutral-800 bg-neutral-900\/40/);
+  assert.match(markup, /border border-portfolio-line bg-neutral-900\/40/);
   assert.match(markup, /<img[^>]*class="[^"]*max-h-\[80vh\][^"]*object-contain/);
   // 没写图注的图片也保留 figcaption，只显示编号
   assert.equal(markup.match(/<figcaption/g)?.length, 2);
@@ -67,7 +77,7 @@ test("images sit in a bordered frame, capped in height, with a numbered caption"
 
 test("videos get the same frame and numbering as images, outside any paragraph", () => {
   const markup = render('文字\n<video controls src="https://e.com/v.mp4"></video>');
-  assert.match(markup, /<figure[^>]*>\s*<div class="[^"]*border border-neutral-800[^"]*">\s*<video/);
+  assert.match(markup, /<figure[^>]*>\s*<div class="[^"]*border border-portfolio-line[^"]*">\s*<video/);
   assert.doesNotMatch(markup, /<p[^>]*>(?:(?!<\/p>)[\s\S])*<figure/);
 });
 

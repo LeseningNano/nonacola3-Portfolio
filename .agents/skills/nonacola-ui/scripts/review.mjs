@@ -1,4 +1,5 @@
 import { chromium } from "playwright-core";
+import { checkDesign } from "./design-checks.mjs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
 import { join } from "node:path";
@@ -23,9 +24,14 @@ await mkdir(dir, { recursive: true });
 console.log(dir);
 const results = [];
 const browser = await chromium.launch({ channel: process.env.UI_BROWSER || "chrome" });
-const context = await browser.newContext({ reducedMotion: "reduce", locale: "zh-CN", hasTouch: flows, serviceWorkers: "block" });
-context.setDefaultTimeout(15000);
-context.setDefaultNavigationTimeout(120000);
+async function createContext(hasTouch) {
+  const ctx = await browser.newContext({ reducedMotion: "reduce", locale: "zh-CN", hasTouch, serviceWorkers: "block" });
+  ctx.setDefaultTimeout(15000);
+  ctx.setDefaultNavigationTimeout(120000);
+  return ctx;
+}
+const context = await createContext(flows);
+const homeTouchContext = paths.includes("/") ? await createContext(true) : null;
 
 async function login() {
   const page = await context.newPage();
@@ -137,8 +143,52 @@ function inspectLayout() {
   return { failures, review, controls: boxes.length, pageWidth: root.scrollWidth, contrast };
 }
 
+async function checkVisibleImages(page, errors) {
+  const missing = await page.evaluate(async () => {
+    const images = [...document.images].filter(img => {
+      const r = img.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
+        && img.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+    });
+    await Promise.race([
+      Promise.allSettled(images.map(img => img.decode())),
+      new Promise(resolve => setTimeout(resolve, 10000)),
+    ]);
+    // A failed cover switches to the play placeholder. Keep reporting the failed request.
+    const failedCovers = [...document.querySelectorAll("[data-thumbnail-failed]")].filter(el => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    });
+    return images.filter(img => img.isConnected && (!img.complete || !img.naturalWidth)).length + failedCovers.length;
+  });
+  if (missing) errors.push("visible images unavailable: " + missing);
+}
+
+async function checkLightbox(page, report, tag) {
+  const trigger = page.locator("main .article-prose figure button:not(a *)").first();
+  if (!await trigger.count()) return;
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.waitFor();
+  await checkVisibleImages(page, report.failures);
+  const issue = await dialog.evaluate(el => {
+    const close = el.querySelector("button").getBoundingClientRect();
+    const image = el.querySelector("img").getBoundingClientRect();
+    if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) return "image preview overflow";
+    if (image.top < close.bottom && image.right > close.left) return "image under close button";
+    if (!el.contains(document.activeElement)) return "no focus in image preview";
+  });
+  if (issue) report.failures.push(issue);
+  report.lightboxPng = tag + "-image.png";
+  await page.screenshot({ path: join(dir, report.lightboxPng), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  if (!await trigger.evaluate(el => document.activeElement === el)) report.failures.push("image focus not restored");
+}
+
 async function capture(path, width, height, theme, index) {
-  const page = await context.newPage();
+  const touchHome = path === "/" && (width === 390 || height === 390);
+  const page = await (touchHome ? homeTouchContext : context).newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.name));
   let inventoryRequests = 0;
@@ -217,19 +267,7 @@ async function capture(path, width, height, theme, index) {
     }
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await page.waitForTimeout(900);
-    const missingImages = await page.evaluate(async () => {
-      const images = [...document.images].filter(img => {
-        const r = img.getBoundingClientRect();
-        return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth
-          && img.checkVisibility({ visibilityProperty: true, opacityProperty: true });
-      });
-      await Promise.race([
-        Promise.allSettled(images.map(img => img.decode())),
-        new Promise(resolve => setTimeout(resolve, 10000)),
-      ]);
-      return images.filter(img => !img.complete || !img.naturalWidth).length;
-    });
-    if (missingImages) errors.push("visible images unavailable: " + missingImages);
+    await checkVisibleImages(page, errors);
     await page.locator("nextjs-portal [data-nextjs-toast], nextjs-portal [data-next-badge-root]").evaluateAll(badges => {
       for (const badge of badges) badge.style.visibility = "hidden";
     });
@@ -237,8 +275,23 @@ async function capture(path, width, height, theme, index) {
       errors.push("Next.js error overlay");
     }
     Object.assign(report, await page.evaluate(inspectLayout));
+    report.failures.push(...await page.evaluate(checkDesign));
     report.png = tag + ".png";
     await page.screenshot({ path: join(dir, report.png), animations: "disabled", caret: "initial" });
+    if (touchHome) {
+      const info = page.locator('button[aria-controls="hud-info-panel"]');
+      await info.tap();
+      await page.locator('#hud-info-panel[aria-hidden="false"]').waitFor();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))));
+      report.failures.push(...await page.evaluate(checkDesign));
+      await checkVisibleImages(page, report.failures);
+      report.drawerPng = tag + "-info.png";
+      await page.screenshot({ path: join(dir, report.drawerPng), animations: "disabled" });
+      await page.keyboard.press("Escape");
+      await page.locator('#hud-info-panel[aria-hidden="true"]').waitFor({ state: "attached" });
+      if (!await info.evaluate(el => document.activeElement === el)) report.failures.push("HUD focus not restored");
+    }
+    if (/^\/(works|news)\//.test(path)) await checkLightbox(page, report, tag);
     if (path === "/login") {
       await page.locator("#username").focus();
       for (const selector of ["#password", "button[type=submit]"]) {
@@ -267,7 +320,9 @@ try {
   }
   for (const [i, path] of paths.entries()) {
     for (const theme of path.startsWith("/dashboard") ? ["dark", "light"] : ["default"]) {
-      for (const [width, height] of [[1440,900], [820,1180], [390,844]]) {
+      const sizes = [[1440,900], [820,1180], [390,844]];
+      if (path === "/") sizes.push([844,390]);
+      for (const [width, height] of sizes) {
         await capture(path, width, height, theme, i);
       }
     }

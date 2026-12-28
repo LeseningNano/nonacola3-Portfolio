@@ -13,6 +13,7 @@ import {
 } from "react";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { ServerNotice } from "@/components/server-notice";
+import { WorkThumbnail } from "@/components/work-thumbnail";
 import { ShowreelModal } from "@/components/showreel-modal";
 import { siteConfig } from "@/lib/config";
 import { DEFAULT_HERO_POSTER_URL } from "@/lib/hero";
@@ -96,7 +97,7 @@ function LatestWorks({
   return (
     <section
       aria-labelledby="hud-latest-works-title"
-      className="border border-white/15 bg-[#0a0a0d]/72 px-3 py-2.5 backdrop-blur-md md:px-3.5 md:py-3 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
+      className="hud-panel hud-panel-body"
     >
       <div className="flex items-center justify-between gap-3" style={monoFont}>
         <h2
@@ -113,7 +114,7 @@ function LatestWorks({
         </Link>
       </div>
       {items.length === 0 ? (
-        <p className="py-2 text-xs text-neutral-500 2xl:text-sm">暂无作品。</p>
+        <p className="py-2 text-xs text-portfolio-muted 2xl:text-sm">暂无作品。</p>
       ) : (
         <div className="mt-2 grid grid-cols-2 gap-2.5 md:mt-1.5 2xl:mt-2 2xl:gap-3 min-[2000px]:gap-4">
           {items.slice(0, HOME_HUD_WORKS_LIMIT).map((work) => (
@@ -126,20 +127,11 @@ function LatestWorks({
                 data-vt-id={work.id}
                 className="relative aspect-video overflow-hidden border border-white/12 bg-neutral-900"
               >
-                {work.thumbnail ? (
-                  <Image
-                    src={work.thumbnail}
-                    alt=""
-                    fill
-                    unoptimized={work.thumbnail.startsWith("/media/thumbnail")}
-                    sizes="(min-width: 2000px) 295px, (min-width: 1536px) 250px, (min-width: 1024px) 210px, 45vw"
-                    className="object-cover transition-transform duration-500 motion-reduce:transition-none md:group-hover:scale-105"
-                  />
-                ) : (
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <Play aria-hidden="true" className="size-6 text-neutral-600" />
-                  </span>
-                )}
+                <WorkThumbnail
+                  src={work.thumbnail}
+                  compact
+                  sizes="(min-width: 2000px) 295px, (min-width: 1536px) 250px, (min-width: 1024px) 210px, 45vw"
+                />
                 <span
                   aria-hidden="true"
                   className="absolute inset-0 bg-black/20 transition-opacity duration-300 motion-reduce:transition-none md:group-hover:opacity-0"
@@ -180,7 +172,7 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
   return (
     <section
       aria-labelledby="hud-news-title"
-      className="border border-white/15 bg-[#0a0a0d]/72 px-3 py-2.5 backdrop-blur-md md:px-3.5 md:py-3 2xl:px-4 2xl:py-3.5 min-[2000px]:px-5 min-[2000px]:py-4"
+      className="hud-panel hud-panel-body"
     >
       <div className="flex items-center justify-between gap-3" style={monoFont}>
         <h2
@@ -197,7 +189,7 @@ function NewsFeed({ items }: { items: HudNewsEntry[] }) {
         </Link>
       </div>
       {items.length === 0 ? (
-        <p className="py-2 text-xs text-neutral-500 2xl:text-sm">暂无动态。</p>
+        <p className="py-2 text-xs text-portfolio-muted 2xl:text-sm">暂无动态。</p>
       ) : (
         <ul className="mt-1.5 md:mt-0">
           {items.slice(0, HOME_HUD_NEWS_LIMIT).map((item) => {
@@ -356,10 +348,10 @@ export function HomeHud({
 
   return (
     <main
-      className="relative min-h-[100dvh] w-full select-none bg-[var(--hud-canvas)] text-white md:h-screen md:overflow-hidden"
+      className="relative min-h-[100dvh] w-full select-none bg-[var(--hud-canvas)] text-white md:h-dvh md:overflow-hidden"
       style={eventThemeStyle}
     >
-      <div className="relative min-h-[100dvh] w-full md:h-full md:min-h-0" inert={showShowreel} aria-hidden={showShowreel || undefined}>
+      <div className="relative min-h-[100dvh] w-full md:flex md:h-full md:min-h-0 md:flex-col" inert={showShowreel} aria-hidden={showShowreel || undefined}>
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[var(--hud-canvas)] md:absolute">
           <div
             className="absolute inset-0 bg-cover bg-center"
@@ -406,7 +398,7 @@ export function HomeHud({
 
         <ServerNotice notice={siteNotice} />
 
-        <div className="relative z-10 flex flex-col px-4 md:h-full md:min-h-0 md:flex-row md:items-end md:justify-between md:gap-8 md:px-12 md:pt-12 md:pb-12 2xl:px-16 2xl:pb-14 min-[2000px]:px-20 min-[2000px]:pb-16">
+        <div className="hud-stage relative z-10 flex flex-col px-[var(--ui-page-gutter)] md:min-h-0 md:flex-1 md:flex-row md:items-end md:justify-between md:gap-8 2xl:px-16 min-[2000px]:px-20">
           <div
             data-hud-zone="left"
             {...createZoneHandlers("left")}
@@ -519,7 +511,7 @@ export function HomeHud({
 
             <button
               type="button"
-              onClick={() => rightZoneRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              onClick={() => rightZoneRef.current?.scrollIntoView({ block: "start" })}
               className={`mt-1 flex min-h-11 w-full items-center justify-center gap-2 text-[10px] tracking-[0.22em] text-white/60 transition-colors active:text-white md:hidden ${focusRing}`}
               style={monoFont}
             >
@@ -533,13 +525,18 @@ export function HomeHud({
             data-hud-zone="right"
             data-mobile-revealed={isMobilePanelVisible ? "true" : "false"}
             {...createZoneHandlers("right")}
-            className={`flex w-full min-w-0 scroll-mt-4 flex-col gap-2.5 pt-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] transition-[opacity,translate] duration-500 ease-(--ease-menu) motion-reduce:transition-none md:w-[330px] md:translate-y-0 md:pt-0 md:pb-0 md:opacity-100 lg:w-[410px] xl:w-[460px] 2xl:w-[540px] 2xl:gap-3 min-[2000px]:w-[640px] min-[2000px]:gap-3.5 ${
+            className={`flex w-full min-w-0 scroll-mt-4 flex-col pt-2 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] transition-[opacity,translate] duration-500 ease-(--ease-menu) motion-reduce:transition-none md:max-h-full md:w-[330px] md:translate-y-0 md:pt-0 md:pb-0 md:opacity-100 lg:w-[410px] xl:w-[460px] 2xl:w-[540px] min-[2000px]:w-[640px] ${
               isMobilePanelVisible ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
             }`}
           >
-            <LatestWorks items={latestWorks} featuredWorkId={activeEvent?.featuredWorkId ?? null} />
-            <NewsFeed items={newsItems} />
-            <HudInfoDrawer open={infoOpen} onOpenChange={setInfoOpen} />
+            {/* 矮屏先让作品与动态滚动，保留 INFO 入口。展开后整栏可滚动。 */}
+            <div className="hud-stack">
+              <div className={infoOpen ? "hud-feed shrink-0" : "hud-feed md:overflow-y-auto"}>
+                <LatestWorks items={latestWorks} featuredWorkId={activeEvent?.featuredWorkId ?? null} />
+                <NewsFeed items={newsItems} />
+              </div>
+              <HudInfoDrawer open={infoOpen} onOpenChange={setInfoOpen} />
+            </div>
           </div>
         </div>
       </div>

@@ -50,10 +50,10 @@ export function WorksPageCopy({ selected, groups, email }: WorksPageCopyProps) {
         </div>
       </section>
 
-      <section aria-labelledby="contact-heading" className="mt-24 border-t border-white/10 pt-8 md:mt-32">
+      <section aria-labelledby="contact-heading" className="mt-24 border-t border-portfolio-line pt-8 md:mt-32">
         <p ref={fade} className="text-xs tracking-[0.24em] text-neutral-400">{copy.contact.eyebrow}</p>
         <h2 id="contact-heading" ref={fade} className="mt-4 text-4xl tracking-tight md:text-6xl">{copy.contact.heading}</h2>
-        <a href={`mailto:${email}`} className="mt-7 inline-block text-neutral-300 underline decoration-neutral-700 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+        <a href={`mailto:${email}`} className="mt-7 inline-flex min-h-11 max-w-full items-center wrap-anywhere text-neutral-300 underline decoration-neutral-700 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
           {email}
         </a>
         {/* 与首页 about. 同款方框按钮；页脚不再重复列出 */}
@@ -64,7 +64,7 @@ export function WorksPageCopy({ selected, groups, email }: WorksPageCopyProps) {
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 border border-neutral-400 hover:border-white text-neutral-300 hover:text-white transition-all duration-300 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="portfolio-action"
             >
               {link.name}
             </a>

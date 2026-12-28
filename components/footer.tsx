@@ -20,21 +20,21 @@ function scrollToTop() {
 // works = /works 的 main（max-w-[var(--ui-works-max)] 及同样的内边距）
 // 社交链接不放页脚：首页 about. 与 /works 联系区各自列出。
 const WIDTH_CLASS = {
-  home: "px-6 md:px-12 lg:px-16",
+  home: "px-[var(--ui-page-gutter)] lg:px-16",
   works: "",
 } as const;
 
 const INNER_CLASS = {
   home: "page-cap",
-  works: "mx-auto max-w-[var(--ui-works-max)] px-5 sm:px-8 md:px-12",
+  works: "portfolio-works-frame",
 } as const;
 
 export function Footer({ width = "home" }: { width?: keyof typeof INNER_CLASS }) {
   return (
-    <footer className="w-full bg-[#0a0a0a] border-t border-neutral-800/50 mt-24">
+    <footer className="mt-[var(--ui-footer-gap)] w-full shrink-0 border-t border-portfolio-line bg-[var(--portfolio-canvas)]">
       <div className={`${WIDTH_CLASS[width]} py-6`.trim()}>
         <div className={`${INNER_CLASS[width]} flex flex-col md:flex-row items-start md:items-center justify-between gap-6`}>
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-portfolio-muted">
             &copy; {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
           </p>
           <button

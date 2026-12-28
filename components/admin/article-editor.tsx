@@ -4,6 +4,7 @@ import { AdminFormSection } from "@/components/admin/admin-form-section";
 import { FieldError, fieldFeedback } from "@/components/admin/editor-feedback";
 import { usePostEditor } from "@/components/admin/post-editor";
 import { MarkdownEditor } from "@/components/markdown-editor";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PostItem } from "@/lib/types";
 
@@ -11,7 +12,7 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
   const { state, dispatch, saving, header, errorFor } = usePostEditor("article", initialPost);
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-6">
       {header}
 
       <fieldset disabled={saving} className="min-w-0 space-y-6">
@@ -28,12 +29,11 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
           <FieldError id="article-title" message={errorFor("title")} />
           <div className="flex max-w-xs items-center gap-3">
             <Label htmlFor="article-tag" className="shrink-0 text-xs text-admin-fg-2">标签</Label>
-            <input
+            <Input
               id="article-tag"
               {...fieldFeedback("article-tag", errorFor("tag"))}
               value={state.tag}
               onChange={(event) => dispatch({ type: "field", field: "tag", value: event.target.value })}
-              className={inputClassName}
               placeholder="可选，例如：创作笔记"
             />
           </div>
@@ -62,6 +62,3 @@ export function ArticleEditor({ initialPost }: { initialPost?: PostItem }) {
     </div>
   );
 }
-
-const inputClassName =
-  "h-10 w-full min-w-0 rounded-sm sm:h-9 border border-input bg-admin-raised px-2.5 text-[13px] text-admin-fg outline-none transition-colors placeholder:text-admin-fg-3 focus-visible:border-admin-accent";

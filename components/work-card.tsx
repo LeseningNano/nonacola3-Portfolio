@@ -1,5 +1,4 @@
-import Image from "next/image";
-import { Play } from "lucide-react";
+import { WorkThumbnail } from "@/components/work-thumbnail";
 import { IntentPrefetchLink } from "@/components/intent-prefetch-link";
 import { createThumbnailProxyPath } from "@/lib/works-index";
 import type { VideoRow } from "@/lib/types";
@@ -41,20 +40,7 @@ export function WorkCard({
       className="group block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
     >
       <div data-vt-id={work.id} className="relative aspect-video overflow-hidden bg-neutral-900">
-        {thumbnail ? (
-          <Image
-            src={thumbnail}
-            alt=""
-            fill
-            unoptimized={thumbnail.startsWith("/media/thumbnail")}
-            sizes={sizes}
-            className="object-cover transition-transform duration-700 [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:group-hover:scale-105 md:group-focus-visible:scale-105"
-          />
-        ) : (
-          <span className="absolute inset-0 flex items-center justify-center">
-            <Play aria-hidden="true" className="h-10 w-10 text-neutral-600" />
-          </span>
-        )}
+        <WorkThumbnail src={thumbnail} sizes={sizes} />
         <span
           aria-hidden="true"
           className="absolute inset-0 bg-black/30 transition-opacity duration-300 motion-reduce:transition-none md:group-hover:opacity-0 md:group-focus-visible:opacity-0"
@@ -67,17 +53,17 @@ export function WorkCard({
           <span className="rounded-full bg-black/60 px-4 py-2 text-xs tracking-[0.2em] text-white backdrop-blur-sm">▶ PLAY</span>
         </span>
       </div>
-      <div className={index ? "mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 md:grid-cols-[3.5rem_minmax(0,1fr)] md:gap-4" : "mt-3.5"}>
+      <div className={index ? "mt-4 grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 md:grid-cols-[3.5rem_minmax(0,1fr)] md:gap-4" : "mt-4"}>
         {index && (
           <span
             aria-hidden="true"
-            className="text-xl leading-none text-neutral-500 md:text-2xl"
+            className="text-xl leading-none text-portfolio-muted md:text-2xl"
             style={{ fontFamily: "var(--font-bitcount)" }}
           >
             {index}
           </span>
         )}
-        <div>
+        <div className="min-w-0 wrap-anywhere">
           <h3 className={size === "large" ? "text-lg md:text-xl" : "text-base"}>
             {/* 用 inline 元素的 background-size 画悬停下划线，多行折行时每行都能从左到右完整铺满，不会像 absolute 那样只落在最后一行 */}
             <span className="bg-[linear-gradient(#fff,#fff)] bg-[length:0%_1px] bg-left-bottom bg-no-repeat pb-0.5 transition-[background-size] duration-[450ms] [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none md:group-hover:bg-[length:100%_1px] md:group-focus-visible:bg-[length:100%_1px]">
